@@ -18,8 +18,9 @@ router
   .group(() => {
     router.on('/dashboard').render('pages/dashboard').as('dashboard')
     router.get('/buscar', [controllers.Videos, 'search']).as('search')
-    router.on('/perfil').render('pages/profile').as('profile')
-    router.on('/perfil/editar').render('pages/profile_edit').as('profile.edit')
+    router.get('/perfil', [controllers.Profiles, 'show']).as('profile')
+    router.get('/perfil/editar', [controllers.Profiles, 'edit']).as('profile.edit')
+    router.put('/perfil', [controllers.Profiles, 'update']).as('profile.update')
     router.post('logout', [controllers.Session, 'destroy'])
 
     router.get('/videos/enviar', [controllers.Videos, 'create'])

@@ -5,7 +5,13 @@ export default class UsersController {
   async index({ request, view }: HttpContext) {
     const query = request.input('q', '').trim().replace(/^@/, '')
     const role = request.input('role', 'all')
-    const usersQuery =  User.query().orderBy('created_at', 'desc')
+    const requestedSort = request.input('sort', 'created_at')
+    const allowedSorts = ['full_name', 'videos_count', 'created_at']
+    const sort = allowedSorts.includes(requestedSort) ? requestedSort : 'created_at'
+    const direction = request.input('direction', 'desc') === 'asc' ? 'asc' : 'desc'
+    const usersQuery =  User.query()
+      .withCount('videos')
+      .orderBy(sort, direction)
 
     if(query) {
       usersQuery.where((builder) => {
@@ -25,6 +31,6 @@ export default class UsersController {
     const users = await usersQuery
     const adminCount = users.filter((user) => user.isAdmin).length
   
-    return view.render('pages/admin/users', { users, adminCount, query, role })
+    return view.render('pages/admin/users', { users, adminCount, query, role, sort, direction, })
   }
 }

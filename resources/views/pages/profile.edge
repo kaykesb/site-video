@@ -4,17 +4,78 @@
       <div class="grid h-24 w-24 shrink-0 place-items-center rounded-full bg-brand text-2xl font-bold text-brand-contraste">{{ auth.user.initials }}</div>
       <div class="min-w-0 flex-1">
         <h1 class="text-3xl font-bold tracking-tight text-texto-forte">{{ auth.user.fullName || auth.user.username }}</h1>
-        <p class="mt-1 text-sm text-rural-400">{{ '@' + auth.user.username }}</p>
-        <p class="mt-3 max-w-xl text-sm text-rural-300">Compartilhando vídeos e momentos da Rural.</p>
+        <p class="mt-1 text-sm text-rural-400">
+          {{ '@' + auth.user.username }} · Por aqui desde
+          <time datetime="{{ auth.user.createdAt.toISODate() }}">
+            {{ auth.user.createdAt.setLocale('pt-BR').toFormat("dd 'de' LLL 'de' yyyy") }}
+          </time>
+        </p>
+        <p class="mt-3 max-w-xl whitespace-pre-line break-words text-sm text-rural-300">{{ auth.user.bio || 'Você ainda não adicionou uma biografia.' }}</p>
+        <div class="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm text-rural-400">
+          <p>
+            <span class="font-bold text-rural-100">{{ videos.length }}</span>
+            {{ videos.length === 1 ? 'vídeo' : 'vídeos' }}
+          </p>
+          <p>
+            <span class="font-bold text-rural-100">{{ totalViews.toLocaleString('pt-BR') }}</span>
+            {{ totalViews === 1 ? 'visualização' : 'visualizações' }}
+          </p>
+          <p>
+            <span class="font-bold text-rural-100">—</span> curtidas
+            <span class="text-xs">(em breve)</span>
+          </p>
+        </div>
       </div>
       <a href="/perfil/editar" class="rounded-lg border border-rural-700 px-4 py-2 text-sm font-bold hover:bg-rural-900">Editar perfil</a>
     </header>
     <nav class="mt-10 flex gap-6 border-b border-rural-800 text-sm font-bold">
-      <a href="#videos" class="border-b-2 border-brand pb-3 text-brand">Vídeos</a>
+      <a href="#videos" class="border-b-2 border-brand pb-3 text-brand">Vídeos ({{ videos.length }})</a>
       <a href="#curtidos" class="pb-3 text-rural-400">Curtidos</a>
     </nav>
-    <div id="videos" class="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
-      <a href="/videos/1" class="block"><div class="grid aspect-[9/16] place-items-center rounded-xl bg-gradient-to-b from-blue-600 to-slate-950 text-white/60">{{ svg('lucide:play', { width: 36, height: 36 }) }}</div><p class="mt-2 text-sm font-bold">Meu primeiro vídeo</p><p class="text-xs text-rural-400">300 visualizações</p></a>
-    </div>
+    @if(videos.length > 0)
+      <div id="videos" class="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+        @each(video in videos)
+          <a href="/videos/{{ video.id }}" class="group block min-w-0">
+            <div class="relative grid aspect-[9/16] place-items-center overflow-hidden rounded-xl bg-rural-800">
+              @if(video.thumbnailPath)
+                <img
+                  src="{{ video.thumbnailPath }}"
+                  alt=""
+                  class="absolute inset-0 h-full w-full object-cover"
+                />
+              @end
+
+              <div aria-hidden="true" class="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/80 to-transparent"></div>
+              <span class="relative grid h-12 w-12 place-items-center rounded-full bg-black/50 text-white">
+                {{ svg('lucide:play', { width: 26, height: 26 }) }}
+              </span>
+              @if(video.duration)
+                <span class="absolute right-2 top-2 rounded bg-black/75 px-1.5 py-0.5 text-xs font-bold tabular-nums text-white">
+                  {{ Math.floor(video.duration / 60) + ':' + String(video.duration % 60).padStart(2, '0') }}
+                </span>
+              @end
+              <span class="absolute bottom-3 left-3 flex items-center gap-1 text-xs text-white" title="{{ video.viewsCount.toLocaleString('pt-BR') }} visualizações">
+                <span aria-hidden="true">{{ svg('lucide:eye', { width: 15, height: 15 }) }}</span>
+                {{ video.viewsCount.toLocaleString('pt-BR', { notation: 'compact', maximumFractionDigits: 1 }) }}
+                <span class="sr-only"> visualizações</span>
+              </span>
+            </div>
+
+            <h2 class="mt-2 line-clamp-2 text-sm font-bold">
+              {{ video.title }}
+            </h2>
+            @if(video.createdAt)
+              <time datetime="{{ video.createdAt.toISO() }}" class="mt-1 block text-xs text-rural-400">
+                {{ video.createdAt.toRelative({ locale: 'pt-BR' }) }}
+              </time>
+            @end
+          </a>
+        @end
+      </div>
+    @else
+      <div id="videos" class="mt-6 rounded-xl border border-rural-800 bg-rural-950 p-8 text-center">
+        <p class="font-bold text-texto-forte">Você ainda não publicou vídeos.</p>
+      </div>
+    @end
   </section>
 @end

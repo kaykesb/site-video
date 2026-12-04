@@ -1,17 +1,33 @@
 @layouts.app({ title: 'Editar perfil' })
   <section class="mx-auto max-w-5xl px-5 py-8 md:px-8">
     <h1 class="text-3xl font-bold tracking-tight text-texto-forte">Editar perfil</h1>
-    <form class="mt-8 grid gap-8 md:grid-cols-[240px_minmax(0,1fr)]">
+    @form({ route: 'profile.update', method: 'PUT', class: 'mt-8 grid gap-8 md:grid-cols-[240px_minmax(0,1fr)]', 'x-data': '{ submitting: false }', 'x-on:submit': 'submitting = true' })
       <div class="flex flex-col items-center gap-3 rounded-xl border border-rural-800 p-6">
         <div class="grid h-28 w-28 place-items-center rounded-full bg-brand text-3xl font-bold text-brand-contraste">{{ auth.user.initials }}</div>
-        <button type="button" class="text-sm font-bold text-brand">Alterar foto</button>
+        <button type="button" disabled title="Alteração de foto em breve" class="cursor-not-allowed text-sm font-bold text-rural-400">Alterar foto (em breve)</button>
       </div>
       <div class="flex flex-col gap-5">
-        <label class="flex flex-col gap-2 text-sm font-bold">Nome completo<input value="{{ auth.user.fullName }}" class="h-11 rounded-lg border border-rural-700 bg-rural-950 px-3 font-normal" /></label>
-        <label class="flex flex-col gap-2 text-sm font-bold">Nome de usuário<input value="{{ auth.user.username }}" class="h-11 rounded-lg border border-rural-700 bg-rural-950 px-3 font-normal" /></label>
-        <label class="flex flex-col gap-2 text-sm font-bold">Bio<textarea rows="3" placeholder="Conte um pouco sobre você" class="rounded-lg border border-rural-700 bg-rural-950 p-3 font-normal"></textarea></label>
-        <div class="flex gap-3"><button type="button" class="rounded-lg bg-brand px-5 py-2.5 text-sm font-bold text-white">Salvar alterações</button><a href="/perfil" class="rounded-lg border border-rural-700 px-5 py-2.5 text-sm">Cancelar</a></div>
+        @field.root({ name: 'fullName' })
+          @!field.label({ text: 'Nome completo' })
+          @!input.control({ value: old('fullName', auth.user.fullName ?? ''), autocomplete: 'name', required: true })
+          @!field.error()
+        @end
+        @field.root({ name: 'username' })
+          @!field.label({ text: 'Nome de usuário' })
+          @!input.control({ value: old('username', auth.user.username ?? ''), autocomplete: 'username', required: true, minlength: 3, maxlength: 30 })
+          @!field.error()
+        @end
+        @field.root({ name: 'bio' })
+          @!field.label({ text: 'Biografia (opcional)' })
+          @!textarea.control({ value: old('bio', auth.user.bio ?? ''), rows: 5, maxlength: 500, placeholder: 'Conte um pouco sobre você', style: 'height: auto; padding: 12px;' })
+          <p class="mt-1 text-xs text-rural-400">Até 500 caracteres.</p>
+          @!field.error()
+        @end
+        <div class="flex gap-3">
+          <button type="submit" x-bind:disabled="submitting" x-text="submitting ? 'Salvando...' : 'Salvar alterações'" class="rounded-lg bg-brand px-5 py-2.5 text-sm font-bold text-white hover:bg-brand-hover disabled:cursor-wait disabled:opacity-60">Salvar alterações</button>
+          <a href="/perfil" class="rounded-lg border border-rural-700 px-5 py-2.5 text-sm">Cancelar</a>
+        </div>
       </div>
-    </form>
+    @end
   </section>
 @end
