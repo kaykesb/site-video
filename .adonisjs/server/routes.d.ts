@@ -18,7 +18,9 @@ export type ScannedRoutes = {
     'videos.create': { paramsTuple?: []; params?: {} }
     'videos.store': { paramsTuple?: []; params?: {} }
     'videos.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'videos.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'admin.videos.index': { paramsTuple?: []; params?: {} }
+    'admin.videos.destroyMany': { paramsTuple?: []; params?: {} }
     'admin.users.index': { paramsTuple?: []; params?: {} }
     'admin.users.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
@@ -58,6 +60,10 @@ export type ScannedRoutes = {
   }
   PUT: {
     'profile.update': { paramsTuple?: []; params?: {} }
+  }
+  DELETE: {
+    'videos.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'admin.videos.destroyMany': { paramsTuple?: []; params?: {} }
   }
 }
 declare module '@adonisjs/core/types/http' {

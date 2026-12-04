@@ -27,10 +27,24 @@ router
     router.post('/videos', [controllers.Videos, 'store'])
 
     router.get('/videos/:id', [controllers.Videos, 'show'])
+    router.delete('/videos/:id', [controllers.Videos, 'destroy']).as('videos.destroy')
 
-    router.get('admin/videos', [controllers.Videos, 'index']).use(middleware.admin()).as('admin.videos.index')
-    router.get('admin/usuarios', [controllers.Users, 'index']).use(middleware.admin()).as('admin.users.index')
-    router.on('admin/usuarios/:id').render('pages/admin/user_show').use(middleware.admin()).as('admin.users.show')
+    router
+      .get('admin/videos', [controllers.Videos, 'index'])
+      .use(middleware.admin())
+      .as('admin.videos.index')
+    router
+      .delete('admin/videos', [controllers.Videos, 'destroyMany'])
+      .use(middleware.admin())
+      .as('admin.videos.destroyMany')
+    router
+      .get('admin/usuarios', [controllers.Users, 'index'])
+      .use(middleware.admin())
+      .as('admin.users.index')
+    router
+      .on('admin/usuarios/:id')
+      .render('pages/admin/user_show')
+      .use(middleware.admin())
+      .as('admin.users.show')
   })
   .use(middleware.auth())
-
