@@ -10,7 +10,7 @@ export default class AuthMiddleware {
   /**
    * The URL to redirect to, when authentication fails
    */
-  redirectTo = '/login'
+  redirectTo = '/entrar'
 
   async handle(
     ctx: HttpContext,
@@ -20,6 +20,15 @@ export default class AuthMiddleware {
     } = {}
   ) {
     await ctx.auth.authenticateUsing(options.guards, { loginRoute: this.redirectTo })
+    if (ctx.auth.user?.isSuspended) {
+      await ctx.auth.use('web').logout()
+      const message = 'Sua conta está suspensa. Entre em contato com a administração.'
+      if (ctx.request.accepts(['html', 'json']) === 'json') {
+        return ctx.response.forbidden({ errors: [{ message }] })
+      }
+      ctx.session.flash('error', message)
+      return ctx.response.redirect(this.redirectTo, false)
+    }
     return next()
   }
 }

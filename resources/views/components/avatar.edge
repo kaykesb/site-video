@@ -5,7 +5,7 @@
 @elseif(nameInitials)
   <span {{
     $props
-      .except(['initials', 'name', 'src'])
+      .except(['initials', 'name', 'src', 'alt'])
       .merge({ class: classes })
       .toAttrs()
   }}>

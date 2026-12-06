@@ -1,11 +1,14 @@
-@layouts.auth({ centered: true, softBackground: true })
-  <div class="mb-8 lg:hidden">
-    @!logo()
-  </div>
+@layouts.auth({ centered: true, wide: true, softBackground: true, title: 'Entrar | RuralStream' })
   <p class="text-xs font-bold uppercase tracking-wider text-brand">Boas-vindas de volta</p>
   <h1 class="mt-2 text-3xl font-bold tracking-tight text-texto-forte">Entrar</h1>
   <p class="mt-2 text-sm text-rural-400">Acesse sua conta para continuar.</p>
-  @form({ route: 'session.store', method: 'POST', class: 'mt-8 flex flex-col gap-4', 'x-data': '{ submitting: false }', 'x-on:submit': 'submitting = true' })
+  @form({
+    route: 'session.store',
+    method: 'POST',
+    class: 'auth-form mt-8 flex flex-col gap-4',
+    'x-data': '{ submitting: false }',
+    'x-on:submit': 'submitting = true',
+  })
     @field.root({ name: 'email' })
       @!field.label({ text: 'E-mail' })
       @!input.control({ type: 'email', autocomplete: 'username', placeholder: 'seu@email.com' })
@@ -13,7 +16,25 @@
     @end
     @field.root({ name: 'password' })
       @!field.label({ text: 'Senha' })
-      @!input.control({ type: 'password', autocomplete: 'current-password', placeholder: 'Sua senha' })
+      <div class="relative" x-data="{ visible: false }">
+        @!input.control({
+          type: 'password',
+          autocomplete: 'current-password',
+          placeholder: 'Sua senha',
+          class: 'pr-12',
+          'x-bind:type': "visible ? 'text' : 'password'",
+        })
+        <button
+          type="button"
+          class="absolute right-3 top-1/2 -translate-y-1/2 text-rural-400 hover:text-rural-100"
+          x-on:click="visible = !visible"
+          x-bind:aria-label="visible ? 'Ocultar senha' : 'Mostrar senha'"
+          aria-controls="password"
+        >
+          <span x-show="!visible" aria-hidden="true">{{ svg('lucide:eye', { width: 18, height: 18 }) }}</span>
+          <span x-show="visible" x-cloak aria-hidden="true">{{ svg('lucide:eye-off', { width: 18, height: 18 }) }}</span>
+        </button>
+      </div>
       @!field.error()
     @end
     @!button({ text: 'Entrar', type: 'submit', block: true, style: 'margin-top: 8px;', 'x-bind:disabled': 'submitting', 'x-text': "submitting ? 'Aguarde...' : 'Entrar'" })

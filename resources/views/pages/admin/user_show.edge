@@ -1,9 +1,136 @@
-@layouts.app({ title: 'Detalhe do usuário · Administração' })
+@layouts.app({ title: 'Detalhes do usuário | RuralStream' })
   <section class="mx-auto max-w-6xl px-5 py-8 md:px-8">
-    <a href="/admin/usuarios" class="text-sm font-bold text-brand">← Voltar para usuários</a>
-    <p class="mt-6 text-xs font-bold uppercase tracking-wider text-brand">Administração · Usuário</p>
-    <header class="mt-3 flex flex-wrap items-center gap-5"><div class="grid h-20 w-20 place-items-center rounded-full bg-brand text-2xl font-bold text-white">AB</div><div><h1 class="text-3xl font-bold tracking-tight">Ana Beatriz Souza</h1><p class="mt-1 text-sm text-rural-400">@anabia · Administradora</p></div><button class="ml-auto rounded-lg border border-red-900/60 px-4 py-2 text-sm font-bold text-red-600">Suspender conta</button></header>
-    <div class="mt-8 grid gap-4 md:grid-cols-3"><article class="rounded-xl border border-rural-800 p-5"><h2 class="text-xs font-bold uppercase tracking-wider text-rural-400">Dados</h2><p class="mt-4 text-sm">ana@rural.edu.br</p><p class="mt-2 text-sm text-rural-400">Cadastro em 12 nov 2026</p></article><article class="rounded-xl border border-rural-800 p-5"><h2 class="text-xs font-bold uppercase tracking-wider text-rural-400">Papel</h2><p class="mt-4 font-bold">Administrador</p><p class="mt-2 text-sm text-rural-400">Conta ativa</p></article><article class="rounded-xl border border-rural-800 p-5"><h2 class="text-xs font-bold uppercase tracking-wider text-rural-400">Atividade recente</h2><p class="mt-4 text-sm">3 vídeos publicados</p><p class="mt-2 text-sm text-rural-400">Último acesso hoje</p></article></div>
-    <h2 class="mt-8 text-sm font-bold uppercase tracking-wider text-rural-400">Vídeos publicados</h2><a href="/videos/1" class="mt-4 inline-flex items-center gap-3 rounded-xl border border-rural-800 p-3"><span class="h-14 w-10 rounded bg-gradient-to-b from-blue-600 to-slate-950"></span><span><span class="block text-sm font-bold">Colheita no campo experimental</span><span class="text-xs text-rural-400">300 visualizações</span></span></a>
+    <a href="/admin/usuarios" class="text-sm text-rural-400 hover:text-brand">← Usuários</a>
+    <header class="mt-5 flex flex-wrap items-center gap-5">
+      @!avatar({ src: user.avatarPath, initials: user.initials, alt: 'Foto de perfil', class: 'grid h-20 w-20 shrink-0 place-items-center rounded-full bg-brand object-cover text-2xl font-bold text-white' })
+      <div class="min-w-0 flex-1">
+        <div class="flex flex-wrap items-center gap-3">
+          <h1 class="break-words text-3xl font-bold tracking-tight">{{ user.fullName || user.username }}</h1>
+          <span class="rounded-full px-2 py-0.5 text-xs {{ user.isSuspended ? 'bg-red-100 text-red-600' : 'bg-green-100 text-green-700' }}">{{ user.isSuspended ? 'Suspenso' : 'Ativo' }}</span>
+        </div>
+        <p class="mt-1 text-sm text-rural-400">{{ '@' + user.username }} · ID {{ user.id }}</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <a href="{{ urlFor('profile.public', { id: user.id }) }}" class="rounded-lg border border-rural-700 px-4 py-2.5 text-sm hover:bg-rural-900">Ver perfil público</a>
+      @if(user.id !== auth.user.id)
+        @form({
+          route: 'admin.users.status',
+          routeParams: { id: user.id },
+          method: 'PATCH',
+          'x-data': '{ submitting: false }',
+          'x-on:submit': 'if (submitting || !$refs.confirmation.open) { $event.preventDefault() } else { submitting = true }',
+        })
+          <input type="hidden" name="suspended" value="{{ user.isSuspended ? 'false' : 'true' }}" />
+          <button type="button" x-on:click="$refs.confirmation.showModal()" class="rounded-lg border px-4 py-2 text-sm font-bold {{ user.isSuspended ? 'border-green-200 text-green-700 hover:bg-green-50' : 'border-red-200 text-red-600 hover:bg-red-50' }}">
+            {{ user.isSuspended ? 'Reativar conta' : 'Suspender conta' }}
+          </button>
+          <dialog x-ref="confirmation" x-on:cancel="if (submitting) $event.preventDefault()" aria-labelledby="status-confirm-heading" class="fixed inset-0 m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-rural-800 bg-white p-6 text-rural-100 shadow-xl backdrop:bg-black/50">
+            <h2 id="status-confirm-heading" class="text-xl font-bold">{{ user.isSuspended ? 'Reativar conta?' : 'Suspender conta?' }}</h2>
+            <p class="mt-3 break-words text-sm text-rural-400">
+              <strong>{{ user.fullName || user.username }}</strong>
+              {{ user.isSuspended ? 'voltará a poder acessar o RuralStream.' : 'não poderá acessar o RuralStream enquanto a conta estiver suspensa. Os conteúdos serão preservados.' }}
+            </p>
+            <div class="mt-6 flex justify-end gap-3">
+              <button type="button" autofocus x-on:click="$refs.confirmation.close()" x-bind:disabled="submitting" class="rounded-lg border border-rural-700 px-4 py-2 text-sm disabled:opacity-50">Cancelar</button>
+              <button type="submit" x-bind:disabled="submitting" class="rounded-lg bg-brand px-4 py-2 text-sm font-bold text-white hover:bg-brand-hover disabled:cursor-wait disabled:opacity-50">
+                <span x-text="submitting ? 'Salvando...' : 'Confirmar'">Confirmar</span>
+              </button>
+            </div>
+          </dialog>
+        @end
+      @end
+
+      </div>
+    </header>
+
+    <div class="mt-10 grid items-start gap-8 lg:grid-cols-[320px_minmax(0,1fr)]">
+      <aside class="space-y-6">
+        <article class="rounded-xl border border-rural-800 p-5">
+          <h2 class="text-sm uppercase text-rural-400">Dados</h2>
+          <dl class="mt-4 space-y-3 text-sm">
+            <div><dt class="text-xs text-rural-500">Nome</dt><dd class="mt-1 break-words">{{ user.fullName }}</dd></div>
+            <div><dt class="text-xs text-rural-500">E-mail</dt><dd class="mt-1 break-all">{{ user.email }}</dd></div>
+            <div><dt class="text-xs text-rural-500">Usuário</dt><dd class="mt-1 break-words">{{ '@' + user.username }}</dd></div>
+            <div><dt class="text-xs text-rural-500">Cadastro</dt><dd class="mt-1">{{ user.createdAt.setLocale('pt-BR').toFormat("dd 'de' LLL 'de' yyyy") }}</dd></div>
+            <div><dt class="text-xs text-rural-500">Bio</dt><dd class="mt-1 whitespace-pre-line break-words">{{ user.bio || 'Nenhuma biografia adicionada.' }}</dd></div>
+          </dl>
+        </article>
+
+        <article class="rounded-xl border border-rural-800 p-5">
+          <h2 class="text-sm uppercase text-rural-400">Papel</h2>
+          @form({
+            route: 'admin.users.role', routeParams: { id: user.id }, method: 'PATCH',
+            'x-data': '{ submitting: false }',
+            'x-on:submit': 'if (submitting || !$refs.confirmation.open) { $event.preventDefault() } else { submitting = true }',
+          })
+            <label for="user-role" class="sr-only">Papel da conta</label>
+            <select id="user-role" name="role" {{ user.id === auth.user.id ? 'disabled' : '' }} x-on:change="$refs.confirmation.showModal()" class="mt-4 h-10 w-full rounded-lg border border-rural-800 bg-rural-900 px-3 text-sm disabled:opacity-60">
+              <option value="admin" {{ user.isAdmin ? 'selected' : '' }}>Admin</option>
+              <option value="user" {{ !user.isAdmin ? 'selected' : '' }}>Usuário</option>
+            </select>
+            <dialog x-ref="confirmation" x-on:close="if (!submitting) $refs.roleFormReset.click()" x-on:cancel="if (submitting) $event.preventDefault()" aria-labelledby="role-heading" class="fixed inset-0 m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-rural-800 bg-white p-6 text-rural-100 shadow-xl backdrop:bg-black/50">
+              <h2 id="role-heading" class="text-xl font-bold">Alterar papel?</h2>
+              <p class="mt-3 text-sm text-rural-400">O papel Admin permite gerenciar usuários e vídeos. Confirme a alteração para {{ user.fullName }}.</p>
+              <div class="mt-6 flex justify-end gap-3">
+                <button type="button" autofocus x-on:click="$refs.confirmation.close()" x-bind:disabled="submitting" class="rounded-lg border border-rural-700 px-4 py-2 text-sm">Cancelar</button>
+                <button type="submit" x-bind:disabled="submitting" class="rounded-lg bg-brand px-4 py-2 text-sm font-bold text-white disabled:opacity-50">Confirmar</button>
+              </div>
+            </dialog>
+            <button type="reset" x-ref="roleFormReset" hidden aria-hidden="true" tabindex="-1"></button>
+          @end
+          @if(user.id === auth.user.id)
+            <p class="mt-2 text-xs text-rural-400">Você não pode alterar o próprio papel.</p>
+          @end
+        </article>
+
+        <article class="rounded-xl border border-rural-800 p-5">
+          <h2 class="text-sm uppercase text-rural-400">Atividade recente</h2>
+          <ul class="mt-4 space-y-3 text-sm">
+            @each(video in user.videos.slice(0, 3))
+              <li class="flex gap-3"><span aria-hidden="true" class="text-brand">•</span><div class="min-w-0"><a href="/videos/{{ video.id }}" class="break-words hover:text-brand">Publicou “{{ video.title }}”</a><p class="text-xs text-rural-500">{{ video.createdAt?.toRelative({ locale: 'pt-BR' }) }}</p></div></li>
+            @end
+            <li class="flex gap-3"><span aria-hidden="true" class="text-brand">•</span><div>Criou a conta<p class="text-xs text-rural-500">{{ user.createdAt.toRelative({ locale: 'pt-BR' }) }}</p></div></li>
+          </ul>
+        </article>
+      </aside>
+
+      <div class="min-w-0">
+        <dl class="grid grid-cols-3 gap-3">
+          <div class="rounded-xl bg-rural-900 p-4"><dt class="text-xs text-rural-400">Vídeos</dt><dd class="mt-1 text-2xl font-bold">{{ user.videos.length }}</dd></div>
+          <div class="rounded-xl bg-rural-900 p-4"><dt class="text-xs text-rural-400">Visualizações</dt><dd class="mt-1 text-2xl font-bold" title="{{ totalViews.toLocaleString('pt-BR') }}">{{ totalViews.toLocaleString('pt-BR', { notation: 'compact', maximumFractionDigits: 1 }) }}</dd></div>
+          <div class="rounded-xl bg-rural-900 p-4"><dt class="text-xs text-rural-400">Curtidas</dt><dd class="mt-1 text-2xl font-bold" title="{{ totalLikes.toLocaleString('pt-BR') }}">{{ totalLikes.toLocaleString('pt-BR', { notation: 'compact', maximumFractionDigits: 1 }) }}</dd></div>
+        </dl>
+        <h2 class="mt-8 text-sm uppercase text-rural-400">Vídeos publicados</h2>
+        <div class="mt-4 divide-y divide-rural-800 overflow-hidden rounded-xl border border-rural-800">
+          @each(video in user.videos)
+            <article class="flex items-center gap-4 p-3">
+              <a href="/videos/{{ video.id }}" class="flex min-w-0 flex-1 items-center gap-4">
+                @if(video.thumbnailPath)
+                  <img src="{{ video.thumbnailPath }}" alt="" class="h-[85px] w-12 shrink-0 rounded-md object-cover" />
+                @else
+                  <span aria-hidden="true" class="grid h-[85px] w-12 shrink-0 place-items-center rounded-md bg-rural-800 text-rural-400">{{ svg('lucide:clapperboard', { width: 20, height: 20 }) }}</span>
+                @end
+                <span class="min-w-0"><span class="block break-words text-sm">{{ video.title }}</span><span class="mt-1 block text-xs text-rural-400">{{ video.viewsCount.toLocaleString('pt-BR', { notation: 'compact', maximumFractionDigits: 1 }) }} visualizações · {{ video.createdAt?.toRelative({ locale: 'pt-BR' }) }}</span></span>
+              </a>
+              @form({ route: 'videos.destroy', routeParams: { id: video.id }, method: 'DELETE', 'x-data': '{ submitting: false }', 'x-on:submit': 'if (submitting || !$refs.confirmation.open) { $event.preventDefault() } else { submitting = true }' })
+                <input type="hidden" name="returnTo" value="user" />
+                <button type="button" x-on:click="$refs.confirmation.showModal()" class="px-3 text-xs text-red-600 hover:underline" aria-label="Remover vídeo: {{ video.title }}">Remover</button>
+                <dialog x-ref="confirmation" x-on:cancel="if (submitting) $event.preventDefault()" aria-labelledby="remove-heading-{{ video.id }}" class="fixed inset-0 m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-rural-800 bg-white p-6 text-rural-100 shadow-xl backdrop:bg-black/50">
+                  <h2 id="remove-heading-{{ video.id }}" class="text-xl font-bold">Remover vídeo?</h2>
+                  <p class="mt-3 break-words text-sm text-rural-400">O vídeo <strong>{{ video.title }}</strong> e sua capa serão removidos. Esta ação não pode ser desfeita.</p>
+                  <div class="mt-6 flex justify-end gap-3">
+                    <button type="button" autofocus x-on:click="$refs.confirmation.close()" x-bind:disabled="submitting" class="rounded-lg border border-rural-700 px-4 py-2 text-sm">Cancelar</button>
+                    <button type="submit" x-bind:disabled="submitting" class="rounded-lg bg-red-600 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">Remover</button>
+                  </div>
+                </dialog>
+              @end
+            </article>
+          @end
+          @if(!user.videos.length)
+            <p class="p-6 text-center text-sm text-rural-400">Este usuário ainda não publicou vídeos.</p>
+          @end
+        </div>
+      </div>
+    </div>
   </section>
 @end

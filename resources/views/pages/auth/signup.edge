@@ -6,7 +6,7 @@
       Entrar
     @end
   </p>
-  @form({ route: 'new_account.store', method: 'POST', class: 'signup-form mt-8 flex flex-col gap-4', 'x-data': '{ submitting: false }', 'x-on:submit': 'submitting = true' })
+  @form({ route: 'new_account.store', method: 'POST', class: 'auth-form mt-8 flex flex-col gap-4', 'x-data': '{ submitting: false }', 'x-on:submit': 'submitting = true' })
     @field.root({ name: 'fullName' })
       @!field.label({ text: 'Nome completo' })
       @!input.control({ autocomplete: 'name' })

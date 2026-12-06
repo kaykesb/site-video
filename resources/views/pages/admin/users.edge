@@ -1,45 +1,103 @@
 @layouts.app({ title: 'Usuários · Administração' })
   <section class="mx-auto max-w-6xl px-5 py-8 md:px-8">
     <p class="text-xs font-bold uppercase tracking-wider text-brand">Administração</p>
-    <header class="mt-1 flex flex-wrap items-end justify-between gap-4"><h1 class="text-3xl font-bold tracking-tight text-texto-forte">Usuários</h1><p class="text-sm text-rural-400">{{ users.length }} {{ users.length === 1 ? 'conta' : 'contas' }} · {{ adminCount }} {{ adminCount === 1 ? 'administrador' : 'administradores' }}</p></header>
-    <form action="/admin/usuarios" method="get" class="mt-6 flex flex-col gap-3 sm:flex-row"><input name="q" value="{{ query }}" placeholder="Buscar por nome, @usuário ou e-mail" class="h-10 flex-1 rounded-lg border border-rural-800 bg-rural-900 px-3 text-sm placeholder:text-rural-500" />
-      <button
-        type="submit"
-        class="h-10 rounded-lg bg-brand px-5 text-sm font-bold text-white hover:bg-brand-hover"
-      >
-        Buscar
-      </button>
-      <select name="role" class="h-10 rounded-lg border border-rural-800 bg-rural-900 px-3 text-sm">
-        <option value="all" {{ role === 'all' ? 'selected': ''}}>Todos os papéis</option>
-        <option value="admin" {{ role === 'admin' ? 'selected': ''}}>Administrador</option>
-        <option value="user" {{ role === 'user' ? 'selected': ''}}>Usuário</option>
+    <header class="mt-1 flex flex-wrap items-end justify-between gap-4">
+      <h1 class="text-3xl font-bold tracking-tight text-texto-forte">Usuários</h1>
+      <p class="text-sm text-rural-400">
+        {{ totalUsers }} {{ totalUsers === 1 ? 'usuário' : 'usuários' }} ·
+        {{ activeUsers }} {{ activeUsers === 1 ? 'ativo' : 'ativos' }} ·
+        {{ users.total }} no filtro
+      </p>
+    </header>
+
+    <form action="/admin/usuarios" method="get" class="mt-6 flex flex-wrap gap-3">
+      <input type="hidden" name="sort" value="{{ sort }}" />
+      <input type="hidden" name="direction" value="{{ direction }}" />
+      <label for="users-query" class="sr-only">Buscar usuários</label>
+      <input
+        id="users-query"
+        name="q"
+        value="{{ query }}"
+        placeholder="Buscar por nome, usuário ou e-mail"
+        class="h-10 min-w-48 flex-1 rounded-lg border border-rural-800 bg-rural-900 px-3 text-sm placeholder:text-rural-500 focus:outline-none focus:ring-2 focus:ring-brand"
+      />
+      <button type="submit" class="h-10 rounded-lg bg-brand px-5 text-sm font-bold text-white hover:bg-brand-hover">Buscar</button>
+      <label for="users-role" class="sr-only">Filtrar por papel</label>
+      <select id="users-role" name="role" onchange="this.form.requestSubmit()" class="h-10 rounded-lg border border-rural-800 bg-rural-900 px-3 text-sm">
+        <option value="all" {{ role === 'all' ? 'selected' : '' }}>Todos os papéis</option>
+        <option value="admin" {{ role === 'admin' ? 'selected' : '' }}>Administrador</option>
+        <option value="user" {{ role === 'user' ? 'selected' : '' }}>Usuário</option>
+      </select>
+      <label for="users-status" class="sr-only">Filtrar por status</label>
+      <select id="users-status" name="status" onchange="this.form.requestSubmit()" class="h-10 rounded-lg border border-rural-800 bg-rural-900 px-3 text-sm">
+        <option value="all" {{ status === 'all' ? 'selected' : '' }}>Todos os status</option>
+        <option value="active" {{ status === 'active' ? 'selected' : '' }}>Ativo</option>
+        <option value="suspended" {{ status === 'suspended' ? 'selected' : '' }}>Suspenso</option>
       </select>
     </form>
-    <div class="mt-4 overflow-x-auto rounded-xl border border-rural-800"><table class="w-full min-w-[720px] text-left text-sm"><thead class="bg-rural-900 text-xs uppercase tracking-wider text-rural-400"><tr>
-        <th class="px-4 py-3">
-          <a href="{{ urlFor('admin.users.index', {}, {
-            qs: {
-            q: query,
-            role: role,
-            sort: 'full_name',
-            direction: sort === 'full_name' && direction === 'asc' ? 'desc' : 'asc'
-            }
-          }) }}"
-          class="inline-flex items-center gap-1 hover:text-brand">
-            Usuário
-            {{ svg('lucide:arrow-up-down', { width: 14, height: 14 }) }}
-          </a>
-        </th>
-        <th class="px-4 py-3">E-mail</th>
-        <th class="px-4 py-3">Papel</th>
-        <th class="px-4 py-3 text-center">Vídeos</th>
-        <th class="px-4 py-3">Cadastro</th>
-      </tr></thead><tbody class="divide-y divide-rural-800">
-      @each(user in users)
-        <tr class="hover:bg-rural-900/70"><td class="px-4 py-3"><a href="/admin/usuarios/{{ user.id }}" class="font-bold text-rural-100 hover:text-brand">{{ user.fullName }} <span class="block font-normal text-rural-400">{{ '@' + user.username }}</span></a></td><td class="px-4 py-3 text-rural-300">{{ user.email }}</td><td class="px-4 py-3"><span class="rounded-full bg-rural-800 px-2.5 py-1 text-xs">{{ user.isAdmin ? 'Administrador': 'Usuário' }}</span></td>
-          <td class="px-4 py-3 text-center">{{ user.$extras.videos_count }}</td>
-          <td class="px-4 py-3 text-rural-400">{{ user.createdAt.toFormat('dd/LL/yyyy') }}</td></tr>
-      @end
-    </tbody></table></div>
+
+    <div class="mt-4 overflow-x-auto rounded-xl border border-rural-800">
+      <table class="w-full min-w-[1000px] table-fixed text-left text-sm">
+        <thead class="bg-rural-900 text-xs uppercase tracking-wider text-rural-400">
+          <tr>
+            <th class="w-[25%] px-4 py-3 font-normal" aria-sort="{{ sort === 'full_name' ? (direction === 'asc' ? 'ascending' : 'descending') : 'none' }}">
+              @!admin.sortLink({ label: 'Usuário', column: 'full_name', query, role, status, sort, direction })
+            </th>
+            <th class="w-[22%] px-4 py-3 font-normal">E-mail</th>
+            <th class="w-[10%] px-4 py-3 font-normal">Papel</th>
+            <th class="w-[10%] px-4 py-3 font-normal">Status</th>
+            <th class="w-[8%] px-4 py-3 text-center font-normal" aria-sort="{{ sort === 'videos_count' ? (direction === 'asc' ? 'ascending' : 'descending') : 'none' }}">
+              @!admin.sortLink({ label: 'Vídeos', column: 'videos_count', query, role, status, sort, direction })
+            </th>
+            <th class="w-[17%] px-4 py-3 font-normal" aria-sort="{{ sort === 'created_at' ? (direction === 'asc' ? 'ascending' : 'descending') : 'none' }}">
+              @!admin.sortLink({ label: 'Cadastro', column: 'created_at', query, role, status, sort, direction })
+            </th>
+            <th class="w-[8%] px-4 py-3"><span class="sr-only">Ações</span></th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-rural-800">
+          @each(user in users)
+            <tr class="hover:bg-rural-900/70">
+              <td class="px-4 py-3">
+                <a href="{{ urlFor('admin.users.show', { id: user.id }) }}" class="flex min-w-0 items-center gap-3 hover:text-brand">
+                  @!avatar({ src: user.avatarPath, initials: user.initials, alt: '', 'aria-hidden': true, class: 'grid h-9 w-9 shrink-0 place-items-center rounded-full bg-brand object-cover text-xs font-bold text-white' })
+                  <span class="min-w-0">
+                    <span class="block truncate">{{ user.fullName || user.username }}</span>
+                    <span class="block truncate text-xs text-rural-400">{{ '@' + user.username }}</span>
+                  </span>
+                </a>
+              </td>
+              <td class="truncate px-4 py-3 text-rural-300" title="{{ user.email }}">{{ user.email }}</td>
+              <td class="px-4 py-3">{{ user.isAdmin ? 'Admin' : 'Usuário' }}</td>
+              <td class="px-4 py-3">
+                <span class="rounded-full px-2.5 py-1 text-xs {{ user.isSuspended ? 'bg-red-100 text-red-600' : 'bg-green-100 text-green-700' }}">{{ user.isSuspended ? 'Suspenso' : 'Ativo' }}</span>
+              </td>
+              <td class="px-4 py-3 text-center tabular-nums">{{ user.$extras.videos_count }}</td>
+              <td class="whitespace-nowrap px-4 py-3 text-xs text-rural-400">{{ user.createdAt.setLocale('pt-BR').toFormat("dd 'de' LLL 'de' yyyy") }}</td>
+              <td class="px-4 py-3 text-right"><a href="{{ urlFor('admin.users.show', { id: user.id }) }}" class="text-brand hover:underline">Detalhes</a></td>
+            </tr>
+          @end
+          @if(users.isEmpty)
+            <tr><td colspan="7" class="px-6 py-12 text-center text-rural-400">Nenhum usuário encontrado com esses filtros.</td></tr>
+          @end
+        </tbody>
+      </table>
+    </div>
+
+    <nav aria-label="Paginação de usuários" class="mt-4 flex items-center justify-between gap-4 text-sm">
+      <p class="text-rural-400">Página {{ users.currentPage }} de {{ Math.max(1, users.lastPage) }}</p>
+      <div class="flex gap-2">
+        @if(users.currentPage > 1)
+          <a href="{{ users.getPreviousPageUrl() }}" class="rounded-lg border border-rural-800 px-4 py-2 hover:bg-rural-900">Anterior</a>
+        @else
+          <span aria-disabled="true" class="rounded-lg border border-rural-800 px-4 py-2 text-rural-500 opacity-60">Anterior</span>
+        @end
+        @if(users.hasMorePages)
+          <a href="{{ users.getNextPageUrl() }}" class="rounded-lg border border-rural-800 px-4 py-2 hover:bg-rural-900">Próxima</a>
+        @else
+          <span aria-disabled="true" class="rounded-lg border border-rural-800 px-4 py-2 text-rural-500 opacity-60">Próxima</span>
+        @end
+      </div>
+    </nav>
   </section>
 @end

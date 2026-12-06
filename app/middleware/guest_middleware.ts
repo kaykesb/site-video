@@ -13,7 +13,7 @@ export default class GuestMiddleware {
   /**
    * The URL to redirect to when user is logged-in
    */
-  redirectTo = '/'
+  redirectTo = '/inicio'
 
   async handle(
     ctx: HttpContext,
@@ -22,8 +22,16 @@ export default class GuestMiddleware {
   ) {
     for (let guard of options.guards || [ctx.auth.defaultGuard]) {
       if (await ctx.auth.use(guard).check()) {
+        if (ctx.auth.use(guard).user?.isSuspended) {
+          await ctx.auth.use(guard).logout()
+          ctx.session.flash(
+            'error',
+            'Sua conta está suspensa. Entre em contato com a administração.'
+          )
+          return ctx.response.redirect('/entrar', false)
+        }
         ctx.session.reflash()
-        return ctx.response.redirect(this.redirectTo, true)
+        return ctx.response.redirect(this.redirectTo, false)
       }
     }
 

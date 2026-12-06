@@ -9,24 +9,28 @@ router
     router.get('cadastro', [controllers.NewAccount, 'create'])
     router.post('cadastro', [controllers.NewAccount, 'store'])
 
-    router.get('login', [controllers.Session, 'create'])
-    router.post('login', [controllers.Session, 'store'])
+    router.get('entrar', [controllers.Session, 'create'])
+    router.post('entrar', [controllers.Session, 'store'])
   })
   .use(middleware.guest())
 
 router
   .group(() => {
-    router.on('/dashboard').render('pages/dashboard').as('dashboard')
+    router.on('/inicio').render('pages/inicio').as('inicio')
     router.get('/buscar', [controllers.Videos, 'search']).as('search')
     router.get('/perfil', [controllers.Profiles, 'show']).as('profile')
+    router.get('/usuarios/:id/perfil', [controllers.Profiles, 'publicShow']).as('profile.public')
     router.get('/perfil/editar', [controllers.Profiles, 'edit']).as('profile.edit')
     router.put('/perfil', [controllers.Profiles, 'update']).as('profile.update')
+    router.delete('/perfil', [controllers.Profiles, 'destroy']).as('profile.destroy')
     router.post('logout', [controllers.Session, 'destroy'])
 
     router.get('/videos/enviar', [controllers.Videos, 'create'])
     router.post('/videos', [controllers.Videos, 'store'])
 
     router.get('/videos/:id', [controllers.Videos, 'show'])
+    router.post('/videos/:id/likes', [controllers.Videos, 'setLike']).as('videos.likes')
+    router.post('/videos/:id/comments', [controllers.Videos, 'comment']).as('videos.comments')
     router.delete('/videos/:id', [controllers.Videos, 'destroy']).as('videos.destroy')
 
     router
@@ -42,9 +46,16 @@ router
       .use(middleware.admin())
       .as('admin.users.index')
     router
-      .on('admin/usuarios/:id')
-      .render('pages/admin/user_show')
+      .get('admin/usuarios/:id', [controllers.Users, 'show'])
       .use(middleware.admin())
       .as('admin.users.show')
+    router
+      .patch('admin/usuarios/:id/status', [controllers.Users, 'setStatus'])
+      .use(middleware.admin())
+      .as('admin.users.status')
+    router
+      .patch('admin/usuarios/:id/role', [controllers.Users, 'setRole'])
+      .use(middleware.admin())
+      .as('admin.users.role')
   })
   .use(middleware.auth())

@@ -6,6 +6,8 @@ import Video from '#models/video'
 import VideoRemovalService from '#services/video_removal_service'
 import { removeVideosValidator } from '#validators/video_removal'
 import { ValidationError } from '@vinejs/vine'
+import db from '@adonisjs/lucid/services/db'
+import { createVideoCommentValidator, setVideoLikeValidator } from '#validators/video_interaction'
 
 export default class VideosController {
   constructor(private videoRemoval = new VideoRemovalService()) {}
@@ -37,17 +39,80 @@ export default class VideosController {
 
     session.flash('success', 'Vídeo publicado com sucesso!')
 
-    return response.redirect().toRoute('dashboard')
+    return response.redirect().toRoute('inicio')
   }
 
-  async show({ params, view }: HttpContext) {
+  async show({ params, view, auth }: HttpContext) {
     const video = await Video.findOrFail(params.id)
     await video.load('author')
 
     video.viewsCount = (video.viewsCount ?? 0) + 1
     await video.save()
 
-    return view.render('pages/videos/show', { video })
+    const user = auth.getUserOrFail()
+    const [like, likes, comments] = await Promise.all([
+      db.from('video_likes').where('video_id', video.id).where('user_id', user.id).first(),
+      db.from('video_likes').where('video_id', video.id).count('* as total').first(),
+      video
+        .related('comments')
+        .query()
+        .preload('author')
+        .orderBy('created_at', 'desc')
+        .orderBy('id', 'desc'),
+    ])
+
+    return view.render('pages/videos/show', {
+      video,
+      liked: Boolean(like),
+      likesCount: Number(likes.total),
+      comments,
+    })
+  }
+
+  async setLike({ params, auth, request, response }: HttpContext) {
+    const user = auth.getUserOrFail()
+    const video = await Video.findOrFail(params.id)
+    const { liked } = await request.validateUsing(setVideoLikeValidator)
+
+    if (liked) {
+      await db
+        .table('video_likes')
+        .insert({ video_id: video.id, user_id: user.id })
+        .onConflict(['video_id', 'user_id'])
+        .ignore()
+    } else {
+      await db.from('video_likes').where('video_id', video.id).where('user_id', user.id).delete()
+    }
+
+    const likes = await db
+      .from('video_likes')
+      .where('video_id', video.id)
+      .count('* as total')
+      .first()
+    if (request.accepts(['html', 'json']) === 'json') {
+      return response.ok({ liked, likesCount: Number(likes.total) })
+    }
+    return response.redirect(`/videos/${video.id}`)
+  }
+
+  async comment({ params, auth, request, response, session }: HttpContext) {
+    const user = auth.getUserOrFail()
+    const video = await Video.findOrFail(params.id)
+    const { body } = await request.validateUsing(createVideoCommentValidator)
+    const comment = await video.related('comments').create({ userId: user.id, body })
+
+    if (request.accepts(['html', 'json']) === 'json') {
+      return response.created({
+        comment: {
+          id: comment.id,
+          body: comment.body,
+          createdAt: comment.createdAt.toISO(),
+          author: { username: user.username, initials: user.initials },
+        },
+      })
+    }
+    session.flash('success', 'Comentário publicado!')
+    return response.redirect(`/videos/${video.id}#comments`)
   }
 
   async search({ request, view }: HttpContext) {
@@ -70,9 +135,11 @@ export default class VideosController {
     return view.render('pages/search', { videos, query, sort })
   }
 
-  async destroy({ params, auth, response, session, logger }: HttpContext) {
+  async destroy({ params, auth, request, response, session, logger }: HttpContext) {
     const user = auth.getUserOrFail()
     const video = await Video.findOrFail(params.id)
+
+    const returnToUser = user.isAdmin && request.input('returnTo') === 'user' && video.userId
 
     if (video.userId !== user.id && !user.isAdmin) {
       return response.forbidden('Você não tem permissão para remover este vídeo.')
@@ -83,10 +150,14 @@ export default class VideosController {
     } catch (error) {
       logger.error({ err: error, videoId: video.id }, 'Falha ao remover vídeo')
       session.flash('error', 'Não foi possível remover o vídeo. Tente novamente.')
+      if (returnToUser)
+        return response.redirect().clearQs().toRoute('admin.users.show', { id: video.userId! })
       return response.redirect(`/videos/${video.id}`)
     }
 
     session.flash('success', 'Vídeo removido com sucesso!')
+    if (returnToUser)
+      return response.redirect().clearQs().toRoute('admin.users.show', { id: video.userId! })
     return response.redirect().toRoute(user.isAdmin ? 'admin.videos.index' : 'profile')
   }
 

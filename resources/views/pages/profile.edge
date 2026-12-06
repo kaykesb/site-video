@@ -1,16 +1,16 @@
-@layouts.app({ title: 'Meu perfil' })
+@layouts.app({ title: publicProfile ? profileUser.fullName : 'Meu perfil' })
   <section class="mx-auto max-w-6xl px-5 py-8 md:px-8">
-    <header class="flex flex-col gap-5 sm:flex-row sm:items-center">
-      <div class="grid h-24 w-24 shrink-0 place-items-center rounded-full bg-brand text-2xl font-bold text-brand-contraste">{{ auth.user.initials }}</div>
+    <header class="flex flex-col gap-6 sm:flex-row sm:items-center">
+      @!avatar({ src: profileUser.avatarPath, initials: profileUser.initials, alt: 'Foto de perfil', class: 'grid h-28 w-28 shrink-0 place-items-center rounded-full bg-brand object-cover text-3xl font-bold text-brand-contraste' })
       <div class="min-w-0 flex-1">
-        <h1 class="text-3xl font-bold tracking-tight text-texto-forte">{{ auth.user.fullName || auth.user.username }}</h1>
+        <h1 class="text-3xl font-bold tracking-tight text-texto-forte">{{ profileUser.fullName || profileUser.username }}</h1>
         <p class="mt-1 text-sm text-rural-400">
-          {{ '@' + auth.user.username }} · Por aqui desde
-          <time datetime="{{ auth.user.createdAt.toISODate() }}">
-            {{ auth.user.createdAt.setLocale('pt-BR').toFormat("dd 'de' LLL 'de' yyyy") }}
+          {{ '@' + profileUser.username }} · Por aqui desde
+          <time datetime="{{ profileUser.createdAt.toISODate() }}">
+            {{ profileUser.createdAt.setLocale('pt-BR').toFormat("dd 'de' LLL 'de' yyyy") }}
           </time>
         </p>
-        <p class="mt-3 max-w-xl whitespace-pre-line break-words text-sm text-rural-300">{{ auth.user.bio || 'Você ainda não adicionou uma biografia.' }}</p>
+        <p class="mt-3 max-w-xl whitespace-pre-line break-words text-sm text-rural-300">{{ profileUser.bio || (publicProfile ? 'Nenhuma biografia adicionada.' : 'Você ainda não adicionou uma biografia.') }}</p>
         <div class="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm text-rural-400">
           <p>
             <span class="font-bold text-rural-100">{{ videos.length }}</span>
@@ -21,20 +21,36 @@
             {{ totalViews === 1 ? 'visualização' : 'visualizações' }}
           </p>
           <p>
-            <span class="font-bold text-rural-100">—</span> curtidas
-            <span class="text-xs">(em breve)</span>
+            <span class="font-bold text-rural-100">{{ totalLikes.toLocaleString('pt-BR') }}</span>
+            {{ totalLikes === 1 ? 'curtida' : 'curtidas' }}
           </p>
         </div>
       </div>
-      <a href="/perfil/editar" class="rounded-lg border border-rural-700 px-4 py-2 text-sm font-bold hover:bg-rural-900">Editar perfil</a>
+      @if(!publicProfile)
+      <a href="/perfil/editar" class="rounded-lg border border-rural-700 bg-rural-800 px-4 py-2 text-sm font-bold hover:bg-rural-700">Editar perfil</a>
+      @end
     </header>
-    <nav class="mt-10 flex gap-6 border-b border-rural-800 text-sm font-bold">
-      <a href="#videos" class="border-b-2 border-brand pb-3 text-brand">Vídeos ({{ videos.length }})</a>
-      <a href="#curtidos" class="pb-3 text-rural-400">Curtidos</a>
+    <nav aria-label="Vídeos do perfil" class="mt-10 flex gap-6 border-b border-rural-800 text-sm font-bold">
+      <a
+        href="{{ publicProfile ? urlFor('profile.public', { id: profileUser.id }) : urlFor('profile') }}"
+        aria-current="{{ activeTab === 'videos' ? 'page' : 'false' }}"
+        class="pb-3 {{ activeTab === 'videos' ? 'border-b-2 border-brand text-brand' : 'text-rural-400' }}"
+      >
+        Vídeos ({{ videos.length }})
+      </a>
+      @if(!publicProfile)
+      <a
+        href="/perfil?aba=curtidos"
+        aria-current="{{ activeTab === 'curtidos' ? 'page' : 'false' }}"
+        class="pb-3 {{ activeTab === 'curtidos' ? 'border-b-2 border-brand text-brand' : 'text-rural-400' }}"
+      >
+        Curtidos
+      </a>
+      @end
     </nav>
-    @if(videos.length > 0)
-      <div id="videos" class="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
-        @each(video in videos)
+    @if(listedVideos.length > 0)
+      <div id="{{ activeTab === 'curtidos' ? 'curtidos' : 'videos' }}" class="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+        @each(video in listedVideos)
           <article class="min-w-0">
             <a href="/videos/{{ video.id }}" class="group block min-w-0">
               <div class="relative grid aspect-[9/16] place-items-center overflow-hidden rounded-xl bg-rural-800">
@@ -47,7 +63,7 @@
                 @end
 
                 <div aria-hidden="true" class="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/80 to-transparent"></div>
-                <span class="relative grid h-12 w-12 place-items-center rounded-full bg-black/50 text-white">
+                <span class="relative text-white/70 transition group-hover:text-white">
                   {{ svg('lucide:play', { width: 26, height: 26 }) }}
                 </span>
                 @if(video.duration)
@@ -66,15 +82,18 @@
             <div class="mt-2 flex items-start gap-2">
               <div class="min-w-0 flex-1">
                 <a href="/videos/{{ video.id }}" class="block">
-                  <h2 class="line-clamp-2 text-sm font-bold">{{ video.title }}</h2>
+                  <h2 class="line-clamp-2 text-sm font-normal">{{ video.title }}</h2>
                 </a>
+                @if(activeTab === 'curtidos')
+                  <p class="mt-1 break-words text-xs text-rural-400">{{ video.author?.username ? '@' + video.author.username : 'Autor indisponível' }}</p>
+                @end
                 @if(video.createdAt)
                   <time datetime="{{ video.createdAt.toISO() }}" class="mt-1 block text-xs text-rural-400">
                     {{ video.createdAt.toRelative({ locale: 'pt-BR' }) }}
                   </time>
                 @end
               </div>
-              @if(video.userId === auth.user.id)
+              @if(!publicProfile && video.userId === auth.user.id)
                 @form({ route: 'videos.destroy', routeParams: { id: video.id }, method: 'DELETE', class: 'relative shrink-0', 'x-data': '{ submitting: false, menuOpen: false }', 'x-on:click.outside': 'menuOpen = false', 'x-on:keydown.escape.stop': 'if (menuOpen) { menuOpen = false; $refs.menuButton.focus() }', 'x-on:submit': 'if (submitting || !$refs.confirmation.open) { $event.preventDefault() } else { submitting = true }' })
                   <button type="button" x-ref="menuButton" x-on:click="menuOpen = !menuOpen" x-bind:aria-expanded="menuOpen" aria-controls="video-options-{{ video.id }}" aria-label="Opções do vídeo: {{ video.title }}" class="grid h-8 w-8 place-items-center rounded-full text-rural-400 hover:bg-rural-800 hover:text-rural-100">
                     <span aria-hidden="true">{{ svg('lucide:ellipsis-vertical', { width: 20, height: 20 }) }}</span>
@@ -104,8 +123,8 @@
         @end
       </div>
     @else
-      <div id="videos" class="mt-6 rounded-xl border border-rural-800 bg-rural-950 p-8 text-center">
-        <p class="font-bold text-texto-forte">Você ainda não publicou vídeos.</p>
+      <div id="{{ activeTab === 'curtidos' ? 'curtidos' : 'videos' }}" class="mt-6 rounded-xl border border-rural-800 bg-rural-950 p-8 text-center">
+        <p class="font-bold text-texto-forte">{{ publicProfile ? 'Este usuário ainda não publicou vídeos.' : (activeTab === 'curtidos' ? 'Você ainda não curtiu nenhum vídeo.' : 'Você ainda não publicou vídeos.') }}</p>
       </div>
     @end
   </section>

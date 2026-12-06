@@ -5,7 +5,6 @@ import type { HttpContext } from '@adonisjs/core/http'
 // NewAccountController lida com o cadastro de novos usuários.
 
 export default class NewAccountController {
-
   // método para exibir a página de cadastro
   async create({ view }: HttpContext) {
     return view.render('pages/auth/signup')
@@ -17,6 +16,6 @@ export default class NewAccountController {
     const user = await User.create({ fullName, email, username, password })
 
     await auth.use('web').login(user)
-    response.redirect().toRoute('dashboard')
+    response.redirect().toRoute('inicio')
   }
 }

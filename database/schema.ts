@@ -8,8 +8,10 @@ import { BaseModel, column } from '@adonisjs/lucid/orm'
 import { DateTime } from 'luxon'
 
 export class UserSchema extends BaseModel {
-  static $columns = ['bio', 'createdAt', 'email', 'fullName', 'id', 'isAdmin', 'password', 'updatedAt', 'username'] as const
+  static $columns = ['avatarPath', 'bio', 'createdAt', 'email', 'fullName', 'id', 'isAdmin', 'isSuspended', 'password', 'updatedAt', 'username'] as const
   $columns = UserSchema.$columns
+  @column()
+  declare avatarPath: string | null
   @column()
   declare bio: string | null
   @column.dateTime({ autoCreate: true })
@@ -22,12 +24,44 @@ export class UserSchema extends BaseModel {
   declare id: number
   @column()
   declare isAdmin: boolean
+  @column()
+  declare isSuspended: boolean
   @column({ serializeAs: null })
   declare password: string
   @column.dateTime({ autoCreate: true, autoUpdate: true })
   declare updatedAt: DateTime | null
   @column()
   declare username: string | null
+}
+
+export class VideoCommentSchema extends BaseModel {
+  static $columns = ['body', 'createdAt', 'id', 'updatedAt', 'userId', 'videoId'] as const
+  $columns = VideoCommentSchema.$columns
+  @column()
+  declare body: string
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column({ isPrimary: true })
+  declare id: number
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+  @column()
+  declare userId: number
+  @column()
+  declare videoId: number
+}
+
+export class VideoLikeSchema extends BaseModel {
+  static $columns = ['createdAt', 'id', 'userId', 'videoId'] as const
+  $columns = VideoLikeSchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare userId: number
+  @column()
+  declare videoId: number
 }
 
 export class VideoSchema extends BaseModel {
