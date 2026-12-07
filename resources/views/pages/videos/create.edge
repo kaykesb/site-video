@@ -1,43 +1,97 @@
 @layouts.app({ title: 'Enviar vídeo' })
-  <section class="mx-auto max-w-6xl px-5 py-8 md:px-8">
-    <p class="text-xs font-bold uppercase tracking-wider text-brand">Compartilhe com a comunidade</p>
-    <h1 class="mt-1 text-3xl font-bold tracking-tight text-texto-forte">Enviar vídeo</h1>
-    <p class="mt-2 text-sm text-rural-400">Publique um vídeo curto para outras pessoas assistirem.</p>
+  <section class="py-8">
+    <header class="mx-auto max-w-5xl px-4 md:px-8">
+      <p class="text-xs font-bold uppercase tracking-wider text-brand">Compartilhe com a comunidade</p>
+      <h1 class="mt-1 text-3xl font-bold tracking-tight text-texto-forte">Enviar vídeo</h1>
+      <p class="mt-2 text-sm text-rural-400">Publique um vídeo curto para outras pessoas assistirem.</p>
+    </header>
 
-    @form({ action: '/videos', method: 'POST', enctype: 'multipart/form-data', class: 'mt-8 grid gap-8 md:grid-cols-[280px_minmax(0,1fr)]', 'x-data': '{ submitting: false }', 'x-on:submit': 'submitting = true' })
+    @form({ action: '/videos', method: 'POST', enctype: 'multipart/form-data', class: 'mx-auto mt-8 grid max-w-5xl items-start gap-8 px-4 md:grid-cols-[280px_minmax(0,1fr)] md:px-8', 'x-data': 'videoUpload', 'x-on:submit': 'submitting = true' })
       <section>
         @field.root({ name: 'video' })
-        <div x-data="{ videoUrl: null, duration: null }">
-        <label for="video_input" class="flex aspect-[9/16] cursor-pointer flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed border-rural-700 bg-rural-900 p-6 text-center hover:border-brand">
-          <template x-if="!videoUrl"><span class="flex flex-col items-center gap-3">{{ svg('lucide:upload-cloud', { width: 42, height: 42 }) }}<span class="font-bold">Selecionar vídeo</span><span class="text-xs text-rural-400">MP4, WebM, MOV ou MKV</span></span></template>
-          <video x-show="videoUrl" x-bind:src="videoUrl" x-on:loadedmetadata="duration = Math.round($event.target.duration)" controls class="max-h-full max-w-full rounded-lg"></video>
-        </label>
-        <input id="video_input" name="video" type="file" accept="video/mp4,video/webm,video/quicktime,video/x-matroska" required class="sr-only" x-on:change="videoUrl = URL.createObjectURL($event.target.files[0])" />
-        <input type="hidden" name="duration" x-bind:value="duration" />
-        </div>
-        @!field.error()
+          <div>
+            <div x-on:dragover.prevent="dragging = true" x-on:dragleave.self="dragging = false" x-on:drop.prevent="dropVideo($event)" x-bind:class="dragging ? 'border-brand ring-2 ring-brand/20' : 'border-rural-700'" class="relative aspect-[9/16] overflow-hidden rounded-2xl border-2 border-dashed bg-rural-900 text-center transition-colors hover:border-brand">
+              <label for="video_input" x-show="!videoUrl" class="absolute inset-0 flex cursor-pointer flex-col items-center justify-center gap-3 p-6">
+                <span aria-hidden="true" class="grid h-14 w-14 place-items-center rounded-full bg-rural-800 text-brand">
+                  {{ svg('lucide:upload', { width: 26, height: 26 }) }}
+                </span>
+                <span class="font-medium">Arraste o vídeo aqui</span>
+                <span class="text-sm text-rural-400">ou clique para escolher</span>
+              </label>
+              <video
+                x-show="videoUrl"
+                x-cloak
+                x-bind:src="videoUrl"
+                x-on:loadedmetadata="readDuration($event)"
+                x-on:error="duration = null"
+                controls
+                playsinline
+                class="absolute inset-0 h-full w-full bg-black object-contain"
+              ></video>
+              <input id="video_input" name="video" type="file" accept="video/mp4,video/webm,video/quicktime,video/x-matroska" required class="peer sr-only" x-ref="videoFile" x-on:change="selectVideo($event.target.files[0])" aria-label="Selecionar vídeo" />
+              <span aria-hidden="true" class="pointer-events-none absolute inset-0 rounded-2xl peer-focus-visible:ring-2 peer-focus-visible:ring-inset peer-focus-visible:ring-brand"></span>
+            </div>
+            <div x-show="videoUrl" x-cloak class="mt-3 flex items-start justify-between gap-3 text-sm">
+              <p class="min-w-0 text-rural-300"><span x-text="videoName" x-bind:title="videoName" class="block truncate"></span><span x-text="videoSize" class="text-xs text-rural-500"></span></p>
+              <button type="button" x-on:click="$refs.videoFile.click()" class="shrink-0 text-brand hover:underline">Trocar</button>
+            </div>
+            <input type="hidden" name="duration" x-bind:value="duration" />
+          </div>
+          @!field.error()
         @end
         @field.root({ name: 'duration' })
           @!field.error()
         @end
       </section>
-      <section class="flex flex-col gap-5">
+      <section class="flex min-w-0 flex-col gap-5">
         @field.root({ name: 'title' })
-          @!field.label({ text: 'Título' })
-          @!input.control({ placeholder: 'Dê um título ao seu vídeo' })
+          <div class="flex items-center justify-between gap-3">
+            @!field.label({ text: 'Título', class: 'font-medium' })
+            <span class="text-xs text-rural-500"><span x-text="titleLength">0</span>/120</span>
+          </div>
+          @!input.control({ placeholder: 'Dê um título ao seu vídeo', maxlength: 120, 'x-ref': 'titleInput', 'x-on:input': 'titleLength = $event.target.value.length', class: 'h-11 bg-rural-900' })
           @!field.error()
         @end
         @field.root({ name: 'description' })
-          @!field.label({ text: 'Descrição' })
-          @!textarea.control({ placeholder: 'Conte sobre o vídeo', class: 'field__input', rows: 5, style: 'height: auto; padding: 12px;' })
+          @!field.label({ text: 'Descrição', class: 'font-medium' })
+          @!textarea.control({ placeholder: 'Conte sobre o vídeo', class: 'h-auto resize-none bg-rural-900 px-3 py-2.5', rows: 4, maxlength: 2000 })
+          @!field.error()
+        @end
+        @field.root({ name: 'visibility' })
+          <fieldset>
+            <legend class="text-sm font-medium">Visibilidade</legend>
+            <div class="mt-2 grid gap-2 sm:grid-cols-2">
+              <label class="flex cursor-pointer items-start gap-3 rounded-lg border border-rural-800 bg-rural-900 p-3 has-[:checked]:border-brand">
+                <input type="radio" name="visibility" value="public" {{ flashMessages.get('visibility') !== 'private' ? 'checked' : '' }} class="mt-1 accent-brand" />
+                <span><span class="block text-sm font-medium">Público</span><span class="block text-xs text-rural-400">Visível para os usuários</span></span>
+              </label>
+              <label class="flex cursor-pointer items-start gap-3 rounded-lg border border-rural-800 bg-rural-900 p-3 has-[:checked]:border-brand">
+                <input type="radio" name="visibility" value="private" {{ flashMessages.get('visibility') === 'private' ? 'checked' : '' }} class="mt-1 accent-brand" />
+                <span><span class="block text-sm font-medium">Privado</span><span class="block text-xs text-rural-400">Só você e administradores</span></span>
+              </label>
+            </div>
+          </fieldset>
+          @!field.error()
+        @end
+        @field.root({ name: 'commentsEnabled' })
+          <div x-data="{ enabled: {{ old('commentsEnabled', 'true') === 'false' ? 'false' : 'true' }} }">
+            <input type="hidden" name="commentsEnabled" value="{{ old('commentsEnabled', 'true') }}" x-bind:value="enabled ? 'true' : 'false'" />
+            <label class="flex cursor-pointer items-center gap-3 text-sm text-rural-300">
+              <input type="checkbox" x-model="enabled" {{ old('commentsEnabled', 'true') !== 'false' ? 'checked' : '' }} class="h-4 w-4 accent-brand" />
+              Permitir comentários
+            </label>
+          </div>
           @!field.error()
         @end
         @field.root({ name: 'thumbnail' })
-          @!field.label({ text: 'Imagem de capa (opcional)' })
-          @!input.control({ type: 'file', accept: 'image/jpeg,image/png,image/webp' })
+          @!field.label({ text: 'Imagem de capa (opcional)', class: 'font-medium' })
+          @!input.control({ type: 'file', accept: 'image/jpeg,image/png,image/webp', class: 'h-auto bg-rural-900 p-3' })
           @!field.error()
         @end
-        <button type="submit" x-bind:disabled="submitting" x-text="submitting ? 'Publicando...' : 'Publicar vídeo'" class="mt-2 h-11 rounded-lg bg-brand px-6 text-sm font-bold text-white hover:bg-brand-hover">Publicar vídeo</button>
+        <div class="flex flex-wrap gap-3 pt-2">
+          <a href="/inicio" class="grid h-11 place-items-center rounded-lg border border-rural-700 px-5 text-sm font-medium hover:bg-rural-900">Cancelar</a>
+          <button type="submit" x-bind:disabled="submitting" x-text="submitting ? 'Publicando...' : 'Publicar'" class="h-11 rounded-lg bg-brand px-6 text-sm font-bold text-white hover:bg-brand-hover disabled:opacity-50">Publicar</button>
+        </div>
       </section>
     @end
   </section>

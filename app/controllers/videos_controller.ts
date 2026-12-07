@@ -8,16 +8,95 @@ import { removeVideosValidator } from '#validators/video_removal'
 import { ValidationError } from '@vinejs/vine'
 import db from '@adonisjs/lucid/services/db'
 import { createVideoCommentValidator, setVideoLikeValidator } from '#validators/video_interaction'
+import { updateVideoVisibilityValidator } from '#validators/video_visibility'
+import User from '#models/user'
+import VideoComment from '#models/video_comment'
+import StaticMiddleware from '@adonisjs/static/static_middleware'
 
 export default class VideosController {
-  constructor(private videoRemoval = new VideoRemovalService()) {}
+  private commentData(comment: VideoComment, user: User) {
+    return {
+      id: comment.id,
+      body: comment.body,
+      createdAt: comment.createdAt.toISO(),
+      createdLabel: comment.createdAt.toRelative({ locale: 'pt-BR' }) || 'Agora',
+      author: {
+        username: comment.author.username,
+        initials: comment.author.initials,
+        avatarPath: comment.author.avatarPath,
+      },
+      canEdit: comment.userId === user.id,
+      canDelete: comment.userId === user.id || Boolean(user.isAdmin),
+      actionUrl: `/videos/${comment.videoId}/comments/${comment.id}`,
+    }
+  }
+  constructor(
+    private videoRemoval = new VideoRemovalService(),
+    private mediaFiles = new StaticMiddleware(app.publicPath(), {
+      enabled: true,
+      acceptRanges: true,
+      cacheControl: false,
+      etag: false,
+      lastModified: false,
+      dotFiles: 'deny',
+    })
+  ) {}
 
   async create({ view }: HttpContext) {
     return view.render('pages/videos/create')
   }
 
+  async media(ctx: HttpContext) {
+    const { params, auth, response } = ctx
+    const { folder, filename } = params
+    response.header('Cache-Control', 'private, no-store')
+    if (
+      !['videos', 'thumbnails', 'avatars'].includes(folder) ||
+      !/^[a-zA-Z0-9_-][a-zA-Z0-9._-]*$/.test(filename)
+    ) {
+      return response.notFound()
+    }
+    const path = `/uploads/${folder}/${filename}`
+    if (folder === 'avatars') {
+      if (!(await User.query().where('avatar_path', path).first())) return response.notFound()
+    } else {
+      const column = folder === 'videos' ? 'video_path' : 'thumbnail_path'
+      const video = await Video.query()
+        .where(column, path)
+        .apply((scopes) => scopes.visibleTo(auth.getUserOrFail()))
+        .first()
+      if (!video) return response.notFound()
+    }
+    return this.mediaFiles.handle(ctx, async () => {
+      response.notFound()
+    })
+  }
+
+  async setVisibility({ params, request, response, session }: HttpContext) {
+    const { visibility } = await request.validateUsing(updateVideoVisibilityValidator)
+    const video = await Video.findOrFail(params.id)
+    video.visibility = visibility
+    await video.save()
+    session.flash('success', 'Visibilidade atualizada com sucesso.')
+    return response.redirect().clearQs().toRoute('admin.videos.index')
+  }
+
+  async setOwnVisibility({ params, auth, request, response, session }: HttpContext) {
+    const video = await Video.findOrFail(params.id)
+    if (video.userId !== auth.getUserOrFail().id) {
+      return response.forbidden('Você só pode alterar a visibilidade dos seus próprios vídeos.')
+    }
+    const { visibility } = await request.validateUsing(updateVideoVisibilityValidator)
+    video.visibility = visibility
+    await video.save()
+    session.flash('success', 'Visibilidade atualizada com sucesso.')
+    const redirect = response.redirect().clearQs()
+    if (request.input('aba') === 'curtidos') redirect.withQs({ aba: 'curtidos' })
+    return redirect.toRoute('profile')
+  }
+
   async store({ request, response, auth, session }: HttpContext) {
-    const { title, description, video, thumbnail, duration } =
+    const { title, description, video, thumbnail, duration, visibility, commentsEnabled } =
       await request.validateUsing(createVideoValidator)
     const videoFileName = `${randomUUID()}.${video.extname}`
     await video.move(app.makePath('public/uploads/videos'), { name: videoFileName })
@@ -33,6 +112,8 @@ export default class VideosController {
       title,
       description,
       duration,
+      visibility: visibility || 'public',
+      commentsEnabled: commentsEnabled ?? true,
       videoPath: `/uploads/videos/${videoFileName}`,
       thumbnailPath: thumbnailFileName ? `/uploads/thumbnails/${thumbnailFileName}` : null,
     })
@@ -42,15 +123,14 @@ export default class VideosController {
     return response.redirect().toRoute('inicio')
   }
 
-  async show({ params, view, auth }: HttpContext) {
+  async show({ params, view, auth, response }: HttpContext) {
+    response.header('Cache-Control', 'private, no-store')
     const video = await Video.findOrFail(params.id)
+    if (!video.canView(auth.getUserOrFail())) return response.notFound('Vídeo não encontrado')
     await video.load('author')
 
-    video.viewsCount = (video.viewsCount ?? 0) + 1
-    await video.save()
-
     const user = auth.getUserOrFail()
-    const [like, likes, comments] = await Promise.all([
+    const [like, likes, comments, previousView] = await Promise.all([
       db.from('video_likes').where('video_id', video.id).where('user_id', user.id).first(),
       db.from('video_likes').where('video_id', video.id).count('* as total').first(),
       video
@@ -59,19 +139,50 @@ export default class VideosController {
         .preload('author')
         .orderBy('created_at', 'desc')
         .orderBy('id', 'desc'),
+      db.from('video_views').where('video_id', video.id).where('user_id', user.id).first(),
     ])
 
     return view.render('pages/videos/show', {
       video,
+      viewRecorded: Boolean(previousView),
       liked: Boolean(like),
       likesCount: Number(likes.total),
       comments,
+      commentData: comments.map((comment) => this.commentData(comment, user)),
     })
+  }
+
+  async registerView({ params, auth, response }: HttpContext) {
+    const user = auth.getUserOrFail()
+    const video = await Video.findOrFail(params.id)
+    if (!video.canView(user)) return response.notFound()
+
+    const viewsCount = await db.transaction(async (trx) => {
+      // Use Knex directly: Lucid's SQLite adapter omits RETURNING.
+      const inserted = await trx
+        .knexQuery()
+        .table('video_views')
+        .insert({ video_id: video.id, user_id: user.id })
+        .onConflict(['video_id', 'user_id'])
+        .ignore()
+        .returning('id')
+      if (inserted.length) {
+        await trx.from('videos').where('id', video.id).increment('views_count', 1)
+      }
+      const current = await trx
+        .from('videos')
+        .where('id', video.id)
+        .select('views_count')
+        .firstOrFail()
+      return Number(current.views_count)
+    })
+    return response.ok({ viewsCount })
   }
 
   async setLike({ params, auth, request, response }: HttpContext) {
     const user = auth.getUserOrFail()
     const video = await Video.findOrFail(params.id)
+    if (!video.canView(user)) return response.notFound('Vídeo não encontrado')
     const { liked } = await request.validateUsing(setVideoLikeValidator)
 
     if (liked) {
@@ -98,29 +209,104 @@ export default class VideosController {
   async comment({ params, auth, request, response, session }: HttpContext) {
     const user = auth.getUserOrFail()
     const video = await Video.findOrFail(params.id)
+    if (!video.canView(user)) return response.notFound('Vídeo não encontrado')
+    if (!video.commentsEnabled) {
+      if (request.accepts(['html', 'json']) === 'json') {
+        return response.forbidden({
+          errors: [{ message: 'Os comentários estão desativados neste vídeo.' }],
+        })
+      }
+      session.flash('error', 'Os comentários estão desativados neste vídeo.')
+      return response.redirect(`/videos/${video.id}#comments`)
+    }
     const { body } = await request.validateUsing(createVideoCommentValidator)
     const comment = await video.related('comments').create({ userId: user.id, body })
+    await comment.load('author')
 
     if (request.accepts(['html', 'json']) === 'json') {
       return response.created({
-        comment: {
-          id: comment.id,
-          body: comment.body,
-          createdAt: comment.createdAt.toISO(),
-          author: { username: user.username, initials: user.initials },
-        },
+        comment: this.commentData(comment, user),
       })
     }
     session.flash('success', 'Comentário publicado!')
     return response.redirect(`/videos/${video.id}#comments`)
   }
 
-  async search({ request, view }: HttpContext) {
-    const query = request.input('q', '').trim().replace(/^@/, '')
-    const sort = request.input('sort') === 'views' ? 'views' : 'recent'
+  async updateComment({ params, auth, request, response, session }: HttpContext) {
+    const user = auth.getUserOrFail()
+    const video = await Video.findOrFail(params.id)
+    if (!video.canView(user)) return response.notFound()
+    const comment = await VideoComment.query()
+      .where('video_id', video.id)
+      .where('id', params.commentId)
+      .firstOrFail()
+    if (comment.userId !== user.id) {
+      return response.forbidden({
+        errors: [{ message: 'Você só pode editar seus próprios comentários.' }],
+      })
+    }
+    const { body } = await request.validateUsing(createVideoCommentValidator)
+    comment.body = body
+    await comment.save()
+    await comment.load('author')
+    if (request.accepts(['html', 'json']) === 'json') {
+      return response.ok({ comment: this.commentData(comment, user) })
+    }
+    session.flash('success', 'Comentário atualizado!')
+    return response.redirect(`/videos/${video.id}#comments`)
+  }
+
+  async destroyComment({ params, auth, request, response, session }: HttpContext) {
+    const user = auth.getUserOrFail()
+    const video = await Video.findOrFail(params.id)
+    if (!video.canView(user)) return response.notFound()
+    const comment = await VideoComment.query()
+      .where('video_id', video.id)
+      .where('id', params.commentId)
+      .firstOrFail()
+    if (comment.userId !== user.id && !user.isAdmin) {
+      return response.forbidden({
+        errors: [{ message: 'Você não tem permissão para excluir este comentário.' }],
+      })
+    }
+    await comment.delete()
+    if (request.accepts(['html', 'json']) === 'json') return response.ok({ id: comment.id })
+    session.flash('success', 'Comentário excluído!')
+    return response.redirect(`/videos/${video.id}#comments`)
+  }
+
+  async search({ request, view, auth, response }: HttpContext) {
+    const rawQuery = request.input('q', '')
+    const query = typeof rawQuery === 'string' ? rawQuery.trim().replace(/^@/, '') : ''
+    const requestedSort = request.input('sort')
+    const sort = ['views', 'likes'].includes(requestedSort) ? requestedSort : 'recent'
+    const requestedPage = Number(request.input('page', 1))
+    const page =
+      Number.isSafeInteger(requestedPage) &&
+      requestedPage > 0 &&
+      requestedPage <= Math.floor(Number.MAX_SAFE_INTEGER / 10)
+        ? requestedPage
+        : 1
     const videosQuery = Video.query()
+      .apply((scopes) => scopes.visibleTo(auth.getUserOrFail()))
       .preload('author')
-      .orderBy(sort === 'views' ? 'views_count' : 'created_at', 'desc')
+      .orderBy(
+        sort === 'likes' ? 'likes_count' : sort === 'views' ? 'views_count' : 'created_at',
+        'desc'
+      )
+      .orderBy('id', 'desc')
+
+    if (sort === 'likes') {
+      videosQuery
+        .select('videos.*')
+        .select(
+          db
+            .from('video_likes')
+            .count('*')
+            .whereColumn('video_likes.video_id', 'videos.id')
+            .as('likes_count')
+        )
+    }
 
     if (query) {
       videosQuery.where((builder) => {
@@ -130,7 +316,10 @@ export default class VideosController {
       })
     }
 
-    const videos = await videosQuery
+    const videos = await videosQuery.paginate(page, 10)
+    videos.baseUrl('/buscar').queryString({ q: query, sort })
+    const lastPage = Math.max(1, videos.lastPage)
+    if (page > lastPage) return response.redirect(videos.getUrl(lastPage), false)
 
     return view.render('pages/search', { videos, query, sort })
   }
@@ -207,10 +396,37 @@ export default class VideosController {
     return response.redirect().toRoute('admin.videos.index')
   }
 
-  async index({ request, view }: HttpContext) {
-    const query = request.input('q', '').trim().replace(/^@/, '')
-
-    const videosQuery = Video.query().preload('author').orderBy('created_at', 'desc')
+  async index({ request, view, response }: HttpContext) {
+    const rawQuery = request.input('q', '')
+    const query = typeof rawQuery === 'string' ? rawQuery.trim().replace(/^@/, '') : ''
+    const requestedSort = request.input('sort', 'created_at')
+    const sort = ['views_count', 'likes_count', 'created_at'].includes(requestedSort)
+      ? requestedSort
+      : 'created_at'
+    const direction = request.input('direction') === 'asc' ? 'asc' : 'desc'
+    const requestedVisibility = request.input('visibility', 'all')
+    const visibility = ['public', 'private'].includes(requestedVisibility)
+      ? requestedVisibility
+      : 'all'
+    const requestedPage = Number(request.input('page', 1))
+    const page =
+      Number.isSafeInteger(requestedPage) &&
+      requestedPage > 0 &&
+      requestedPage <= Math.floor(Number.MAX_SAFE_INTEGER / 8)
+        ? requestedPage
+        : 1
+    const videosQuery = Video.query()
+      .select('videos.*')
+      .select(
+        db
+          .from('video_likes')
+          .count('*')
+          .whereColumn('video_likes.video_id', 'videos.id')
+          .as('likes_count')
+      )
+      .preload('author')
+      .orderBy(sort, direction)
+      .orderBy('videos.id', direction)
 
     if (query) {
       videosQuery.where((builder) => {
@@ -220,8 +436,20 @@ export default class VideosController {
       })
     }
 
-    const videos = await videosQuery
-
-    return view.render('pages/admin/videos', { videos, query })
+    if (visibility !== 'all') videosQuery.where('visibility', visibility)
+    const videos = await videosQuery.paginate(page, 8)
+    videos.baseUrl('/admin/videos').queryString({ q: query, sort, direction, visibility })
+    const lastPage = Math.max(1, videos.lastPage)
+    if (page > lastPage) return response.redirect(videos.getUrl(lastPage), false)
+    const totals = await db.from('videos').count('* as total').sum('views_count as views').first()
+    return view.render('pages/admin/videos', {
+      videos,
+      query,
+      sort,
+      direction,
+      totalVideos: Number(totals.total),
+      totalViews: Number(totals.views || 0),
+      visibility,
+    })
   }
 }

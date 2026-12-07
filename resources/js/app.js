@@ -2,10 +2,12 @@ import Alpine from 'alpinejs'
 import videoPlayer from './video_player.js'
 import videoInteractions from './video_interactions.js'
 import profilePhoto from './profile_photo.js'
+import videoUpload from './video_upload.js'
 
 Alpine.data('videoPlayer', videoPlayer)
 Alpine.data('videoInteractions', videoInteractions)
 Alpine.data('profilePhoto', profilePhoto)
+Alpine.data('videoUpload', videoUpload)
 
 Alpine.data('alert', function () {
   return {

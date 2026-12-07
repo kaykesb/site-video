@@ -8,10 +8,14 @@
         Vídeos
       </h1>
       <p class="text-sm text-rural-400">
-        {{ videos.length }} {{ videos.length === 1 ? 'vídeo' : 'vídeos' }}
+        {{ totalVideos }} {{ totalVideos === 1 ? 'vídeo' : 'vídeos' }} ·
+        {{ totalViews.toLocaleString('pt-BR', { notation: 'compact', maximumFractionDigits: 1 }) }} visualizações ·
+        {{ videos.total }} no filtro
       </p>
     </header>
     <form action="/admin/videos" method="get" class="mt-6 flex flex-col gap-3 sm:flex-row">
+      <input type="hidden" name="sort" value="{{ sort }}" />
+      <input type="hidden" name="direction" value="{{ direction }}" />
       <input
         name="q"
         value="{{query}}"
@@ -24,6 +28,12 @@
       >
         Buscar
       </button>
+      <label for="video-visibility-filter" class="sr-only">Filtrar por visibilidade</label>
+      <select id="video-visibility-filter" name="visibility" onchange="this.form.requestSubmit()" class="h-10 rounded-lg border border-rural-800 bg-rural-900 px-3 text-sm">
+        <option value="all" {{ visibility === 'all' ? 'selected' : '' }}>Toda visibilidade</option>
+        <option value="public" {{ visibility === 'public' ? 'selected' : '' }}>Público</option>
+        <option value="private" {{ visibility === 'private' ? 'selected' : '' }}>Privado</option>
+      </select>
     </form>
     @form({
       route: 'admin.videos.destroyMany',
@@ -85,32 +95,36 @@
       </dialog>
     @end
     <div class="mt-3 overflow-x-auto rounded-xl border border-rural-800">
-      <table class="w-full min-w-[900px] table-fixed text-left text-sm">
+      <table class="w-full min-w-[1080px] table-fixed text-left text-sm">
         <thead class="bg-rural-900 text-xs uppercase tracking-wider text-rural-400">
           <tr>
             <th class="w-12 px-4 py-3">
               <input
                 type="checkbox"
-                aria-label="Selecionar todos os vídeos da lista"
+                aria-label="Selecionar todos os vídeos desta página"
                 x-bind:disabled="{{ videos.length }} === 0"
                 x-bind:checked="selected.length > 0 && selected.length === {{ videos.length }}"
                 x-on:change="selected = $event.target.checked ? Array.from($refs.videoRows.querySelectorAll('[data-video-selection]'), input => Number(input.value)) : []"
                 class="h-4 w-4 accent-brand"
               />
             </th>
-            <th class="w-[30%] px-4 py-3">
+            <th class="w-[24%] px-3 py-3">
               Vídeo
             </th>
-            <th class="w-[20%] px-4 py-3">
+            <th class="w-[14%] px-3 py-3">
               Autor
             </th>
-            <th class="w-[10%] pl-4 pr-10 py-3 text-center">
-              Views
+            <th class="w-[13%] px-3 py-3">Visibilidade</th>
+            <th class="w-[10%] px-3 py-3 text-center" aria-sort="{{ sort === 'views_count' ? (direction === 'asc' ? 'ascending' : 'descending') : 'none' }}">
+              @!admin.videoSortLink({ label: 'Views', column: 'views_count', query, sort, direction, visibility })
             </th>
-            <th class="w-[25%] px-4 py-3 text-center">
-              Publicado
+            <th class="w-[10%] px-3 py-3 text-center" aria-sort="{{ sort === 'likes_count' ? (direction === 'asc' ? 'ascending' : 'descending') : 'none' }}">
+              @!admin.videoSortLink({ label: 'Curtidas', column: 'likes_count', query, sort, direction, visibility })
             </th>
-            <th class="w-[15%]">
+            <th class="w-[17%] px-3 py-3 text-center" aria-sort="{{ sort === 'created_at' ? (direction === 'asc' ? 'ascending' : 'descending') : 'none' }}">
+              @!admin.videoSortLink({ label: 'Publicado', column: 'created_at', query, sort, direction, visibility })
+            </th>
+            <th class="w-[12%]">
               <span class="sr-only">
                 Ações
               </span>
@@ -150,13 +164,24 @@
                 </a>
               </td>
               <td class="truncate px-4 py-3 text-rural-300">
-                {{ '@' + video.author.username }}
+                {{ video.author?.username ? '@' + video.author.username : 'Autor indisponível' }}
               </td>
-              <td class="pl-4 pr-10 py-3 text-center tabular-nums">
-                {{ video.viewsCount }}
+              <td class="px-3 py-3">
+                @form({ route: 'admin.videos.visibility', routeParams: { id: video.id }, method: 'PATCH' })
+                  <select name="visibility" aria-label="Visibilidade de {{ video.title }}" onchange="this.form.requestSubmit()" class="w-full rounded-lg border border-rural-800 bg-rural-900 px-1 py-2 text-xs">
+                    <option value="public" {{ video.visibility === 'public' ? 'selected' : '' }}>Público</option>
+                    <option value="private" {{ video.visibility === 'private' ? 'selected' : '' }}>Privado</option>
+                  </select>
+                @end
+              </td>
+              <td class="px-3 py-3 text-center tabular-nums" title="{{ video.viewsCount.toLocaleString('pt-BR') }}">
+                {{ video.viewsCount.toLocaleString('pt-BR', { notation: 'compact', maximumFractionDigits: 1 }) }}
+              </td>
+              <td class="px-3 py-3 text-center tabular-nums" title="{{ Number(video.$extras.likes_count).toLocaleString('pt-BR') }}">
+                {{ Number(video.$extras.likes_count).toLocaleString('pt-BR', { notation: 'compact', maximumFractionDigits: 1 }) }}
               </td>
               <td class="px-4 py-3 whitespace-nowrap text-center text-rural-400">
-                {{ video.createdAt?.toFormat('dd/LL/yyyy') || '—' }}
+                {{ video.createdAt?.setLocale('pt-BR').toFormat("dd 'de' LLL 'de' yyyy") || '—' }}
               </td>
               <td class="px-4 py-3">
                 <div class="flex items-center justify-end gap-3 whitespace-nowrap">
@@ -221,8 +246,26 @@
               </td>
             </tr>
           @end
+          @if(!videos.length)
+            <tr><td colspan="8" class="px-6 py-10 text-center text-rural-400">Nenhum vídeo encontrado com esses filtros.</td></tr>
+          @end
         </tbody>
       </table>
     </div>
+    <nav aria-label="Paginação de vídeos" class="mt-4 flex items-center justify-between gap-4 text-sm">
+      <p class="text-rural-400">Página {{ videos.currentPage }} de {{ Math.max(1, videos.lastPage) }}</p>
+      <div class="flex gap-2">
+        @if(videos.currentPage > 1)
+          <a href="{{ videos.getPreviousPageUrl() }}" class="rounded-lg border border-rural-800 px-4 py-2 hover:bg-rural-900">Anterior</a>
+        @else
+          <span aria-disabled="true" class="rounded-lg border border-rural-800 px-4 py-2 text-rural-500 opacity-60">Anterior</span>
+        @end
+        @if(videos.hasMorePages)
+          <a href="{{ videos.getNextPageUrl() }}" class="rounded-lg border border-rural-800 px-4 py-2 hover:bg-rural-900">Próxima</a>
+        @else
+          <span aria-disabled="true" class="rounded-lg border border-rural-800 px-4 py-2 text-rural-500 opacity-60">Próxima</span>
+        @end
+      </div>
+    </nav>
   </section>
 @end

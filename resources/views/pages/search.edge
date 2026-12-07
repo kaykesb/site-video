@@ -27,12 +27,13 @@
       >
         <option value="recent" {{ sort === 'recent' ? 'selected' : '' }}>Mais recentes</option>
         <option value="views" {{ sort === 'views' ? 'selected' : '' }}>Mais visualizados</option>
+        <option value="likes" {{ sort === 'likes' ? 'selected' : '' }}>Mais curtidos</option>
       </select>
     </form>
 
     <section class="mt-10">
       <div class="mb-4 flex items-center justify-between">
-        <h2 class="text-sm font-bold uppercase tracking-wider text-rural-400">Vídeos · {{ videos.length }}</h2>
+        <h2 class="text-sm font-bold uppercase tracking-wider text-rural-400">Vídeos · {{ videos.total }}</h2>
       </div>
 
       @if(videos.length)
@@ -43,13 +44,26 @@
                 @if(video.thumbnailPath)
                   <img src="{{ video.thumbnailPath }}" alt="" class="absolute inset-0 h-full w-full object-cover" />
                 @end
+                <div aria-hidden="true" class="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/80 to-transparent"></div>
                 <span class="relative transition group-hover:scale-110">{{ svg('lucide:play', { width: 36, height: 36 }) }}</span>
-                <span class="absolute bottom-3 left-3 flex items-center gap-1 text-xs text-white">
-                  {{ svg('lucide:eye', { width: 15, height: 15 }) }} {{ video.viewsCount }}
+                @if(video.duration)
+                  <span class="absolute right-2 top-2 rounded bg-black/75 px-1.5 py-0.5 text-xs font-bold tabular-nums text-white">
+                    {{ Math.floor(video.duration / 60) + ':' + String(video.duration % 60).padStart(2, '0') }}
+                  </span>
+                @end
+                <span class="absolute bottom-3 left-3 flex items-center gap-1 text-xs text-white" title="{{ video.viewsCount.toLocaleString('pt-BR') }} visualizações">
+                  <span aria-hidden="true">{{ svg('lucide:eye', { width: 15, height: 15 }) }}</span>
+                  {{ video.viewsCount.toLocaleString('pt-BR', { notation: 'compact', maximumFractionDigits: 1 }) }}
+                  <span class="sr-only">visualizações</span>
                 </span>
               </div>
               <h3 class="mt-2 line-clamp-2 text-sm font-bold">{{ video.title }}</h3>
-              <p class="mt-1 truncate text-xs text-rural-400">{{ '@' + (video.author.username || 'usuário') }}</p>
+              <p class="mt-1 truncate text-xs text-rural-400">{{ video.author?.username ? '@' + video.author.username : 'Autor indisponível' }}</p>
+              @if(video.createdAt)
+                <time datetime="{{ video.createdAt.toISO() }}" class="mt-1 block text-xs text-rural-400">
+                  {{ video.createdAt.toRelative({ locale: 'pt-BR' }) }}
+                </time>
+              @end
             </a>
           @end
         </div>
@@ -61,6 +75,21 @@
           </p>
         </div>
       @end
+      <nav aria-label="Paginação da busca" class="mt-6 flex items-center justify-between gap-4 text-sm">
+        <p class="text-rural-400">Página {{ videos.currentPage }} de {{ Math.max(1, videos.lastPage) }}</p>
+        <div class="flex gap-2">
+          @if(videos.currentPage > 1)
+            <a href="{{ videos.getPreviousPageUrl() }}" class="rounded-lg border border-rural-800 px-4 py-2 hover:bg-rural-900">Anterior</a>
+          @else
+            <span aria-disabled="true" class="rounded-lg border border-rural-800 px-4 py-2 text-rural-500 opacity-60">Anterior</span>
+          @end
+          @if(videos.hasMorePages)
+            <a href="{{ videos.getNextPageUrl() }}" class="rounded-lg border border-rural-800 px-4 py-2 hover:bg-rural-900">Próxima</a>
+          @else
+            <span aria-disabled="true" class="rounded-lg border border-rural-800 px-4 py-2 text-rural-500 opacity-60">Próxima</span>
+          @end
+        </div>
+      </nav>
     </section>
   </section>
 @end

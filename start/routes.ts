@@ -26,12 +26,27 @@ router
     router.post('logout', [controllers.Session, 'destroy'])
 
     router.get('/videos/enviar', [controllers.Videos, 'create'])
+    router.get('/uploads/:folder/:filename', [controllers.Videos, 'media']).as('videos.media')
     router.post('/videos', [controllers.Videos, 'store'])
 
     router.get('/videos/:id', [controllers.Videos, 'show'])
+    router.post('/videos/:id/views', [controllers.Videos, 'registerView']).as('videos.views')
     router.post('/videos/:id/likes', [controllers.Videos, 'setLike']).as('videos.likes')
     router.post('/videos/:id/comments', [controllers.Videos, 'comment']).as('videos.comments')
+    router
+      .patch('/videos/:id/comments/:commentId', [controllers.Videos, 'updateComment'])
+      .as('videos.comments.update')
+    router
+      .delete('/videos/:id/comments/:commentId', [controllers.Videos, 'destroyComment'])
+      .as('videos.comments.destroy')
     router.delete('/videos/:id', [controllers.Videos, 'destroy']).as('videos.destroy')
+    router
+      .patch('/videos/:id/visibilidade', [controllers.Videos, 'setOwnVisibility'])
+      .as('videos.visibility')
+    router
+      .patch('/admin/videos/:id/visibilidade', [controllers.Videos, 'setVisibility'])
+      .use(middleware.admin())
+      .as('admin.videos.visibility')
 
     router
       .get('admin/videos', [controllers.Videos, 'index'])

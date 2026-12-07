@@ -1,0 +1,15 @@
+@let(column = $props.get('column'))
+@let(isActive = $props.get('sort') === column)
+@let(nextDirection = isActive && $props.get('direction') === 'asc' ? 'desc' : 'asc')
+@let(href = urlFor('admin.videos.index', {}, {
+  qs: {
+    q: $props.get('query'),
+    sort: column,
+    direction: nextDirection,
+    visibility: $props.get('visibility', 'all'),
+  },
+}))
+<a href="{{ href }}" class="inline-flex items-center gap-1 hover:text-brand">
+  {{ $props.get('label') }}
+  <span aria-hidden="true">{{ svg(isActive ? ($props.get('direction') === 'asc' ? 'lucide:arrow-up' : 'lucide:arrow-down') : 'lucide:arrow-up-down', { width: 12, height: 12 }) }}</span>
+</a>

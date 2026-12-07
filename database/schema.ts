@@ -64,9 +64,24 @@ export class VideoLikeSchema extends BaseModel {
   declare videoId: number
 }
 
+export class VideoViewSchema extends BaseModel {
+  static $columns = ['createdAt', 'id', 'userId', 'videoId'] as const
+  $columns = VideoViewSchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare userId: number
+  @column()
+  declare videoId: number
+}
+
 export class VideoSchema extends BaseModel {
-  static $columns = ['createdAt', 'description', 'duration', 'id', 'thumbnailPath', 'title', 'updatedAt', 'userId', 'videoPath', 'viewsCount'] as const
+  static $columns = ['commentsEnabled', 'createdAt', 'description', 'duration', 'id', 'thumbnailPath', 'title', 'updatedAt', 'userId', 'videoPath', 'viewsCount', 'visibility'] as const
   $columns = VideoSchema.$columns
+  @column()
+  declare commentsEnabled: boolean
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime | null
   @column()
@@ -87,4 +102,6 @@ export class VideoSchema extends BaseModel {
   declare videoPath: string
   @column()
   declare viewsCount: number
+  @column()
+  declare visibility: string
 }

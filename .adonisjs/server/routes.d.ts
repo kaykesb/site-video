@@ -18,11 +18,17 @@ export type ScannedRoutes = {
     'profile.destroy': { paramsTuple?: []; params?: {} }
     'session.destroy': { paramsTuple?: []; params?: {} }
     'videos.create': { paramsTuple?: []; params?: {} }
+    'videos.media': { paramsTuple: [ParamValue,ParamValue]; params: {'folder': ParamValue,'filename': ParamValue} }
     'videos.store': { paramsTuple?: []; params?: {} }
     'videos.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'videos.views': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'videos.likes': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'videos.comments': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'videos.comments.update': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'commentId': ParamValue} }
+    'videos.comments.destroy': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'commentId': ParamValue} }
     'videos.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'videos.visibility': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'admin.videos.visibility': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'admin.videos.index': { paramsTuple?: []; params?: {} }
     'admin.videos.destroyMany': { paramsTuple?: []; params?: {} }
     'admin.users.index': { paramsTuple?: []; params?: {} }
@@ -40,6 +46,7 @@ export type ScannedRoutes = {
     'profile.public': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'profile.edit': { paramsTuple?: []; params?: {} }
     'videos.create': { paramsTuple?: []; params?: {} }
+    'videos.media': { paramsTuple: [ParamValue,ParamValue]; params: {'folder': ParamValue,'filename': ParamValue} }
     'videos.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'admin.videos.index': { paramsTuple?: []; params?: {} }
     'admin.users.index': { paramsTuple?: []; params?: {} }
@@ -55,6 +62,7 @@ export type ScannedRoutes = {
     'profile.public': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'profile.edit': { paramsTuple?: []; params?: {} }
     'videos.create': { paramsTuple?: []; params?: {} }
+    'videos.media': { paramsTuple: [ParamValue,ParamValue]; params: {'folder': ParamValue,'filename': ParamValue} }
     'videos.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'admin.videos.index': { paramsTuple?: []; params?: {} }
     'admin.users.index': { paramsTuple?: []; params?: {} }
@@ -65,6 +73,7 @@ export type ScannedRoutes = {
     'session.store': { paramsTuple?: []; params?: {} }
     'session.destroy': { paramsTuple?: []; params?: {} }
     'videos.store': { paramsTuple?: []; params?: {} }
+    'videos.views': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'videos.likes': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'videos.comments': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
@@ -73,10 +82,14 @@ export type ScannedRoutes = {
   }
   DELETE: {
     'profile.destroy': { paramsTuple?: []; params?: {} }
+    'videos.comments.destroy': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'commentId': ParamValue} }
     'videos.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'admin.videos.destroyMany': { paramsTuple?: []; params?: {} }
   }
   PATCH: {
+    'videos.comments.update': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'commentId': ParamValue} }
+    'videos.visibility': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'admin.videos.visibility': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'admin.users.status': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'admin.users.role': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }

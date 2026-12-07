@@ -4,7 +4,7 @@
       @!avatar({ src: profileUser.avatarPath, initials: profileUser.initials, alt: 'Foto de perfil', class: 'grid h-28 w-28 shrink-0 place-items-center rounded-full bg-brand object-cover text-3xl font-bold text-brand-contraste' })
       <div class="min-w-0 flex-1">
         <h1 class="text-3xl font-bold tracking-tight text-texto-forte">{{ profileUser.fullName || profileUser.username }}</h1>
-        <p class="mt-1 text-sm text-rural-400">
+        <p class="mt-1 text-base text-rural-400">
           {{ '@' + profileUser.username }} · Por aqui desde
           <time datetime="{{ profileUser.createdAt.toISODate() }}">
             {{ profileUser.createdAt.setLocale('pt-BR').toFormat("dd 'de' LLL 'de' yyyy") }}
@@ -62,6 +62,12 @@
                   />
                 @end
 
+                @if(!publicProfile && video.userId === auth.user.id && video.visibility === 'private')
+                  <span class="absolute left-2 top-2 inline-flex items-center gap-1 rounded bg-black/75 px-2 py-1 text-xs font-bold text-white">
+                    <span aria-hidden="true">{{ svg('lucide:lock-keyhole', { width: 12, height: 12 }) }}</span>
+                    Privado
+                  </span>
+                @end
                 <div aria-hidden="true" class="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/80 to-transparent"></div>
                 <span class="relative text-white/70 transition group-hover:text-white">
                   {{ svg('lucide:play', { width: 26, height: 26 }) }}
@@ -94,29 +100,52 @@
                 @end
               </div>
               @if(!publicProfile && video.userId === auth.user.id)
-                @form({ route: 'videos.destroy', routeParams: { id: video.id }, method: 'DELETE', class: 'relative shrink-0', 'x-data': '{ submitting: false, menuOpen: false }', 'x-on:click.outside': 'menuOpen = false', 'x-on:keydown.escape.stop': 'if (menuOpen) { menuOpen = false; $refs.menuButton.focus() }', 'x-on:submit': 'if (submitting || !$refs.confirmation.open) { $event.preventDefault() } else { submitting = true }' })
+                <div class="relative shrink-0" x-data="{ submitting: false, menuOpen: false }" x-on:click.outside="menuOpen = false" x-on:keydown.escape.stop="if (menuOpen) { menuOpen = false; $refs.menuButton.focus() }">
                   <button type="button" x-ref="menuButton" x-on:click="menuOpen = !menuOpen" x-bind:aria-expanded="menuOpen" aria-controls="video-options-{{ video.id }}" aria-label="Opções do vídeo: {{ video.title }}" class="grid h-8 w-8 place-items-center rounded-full text-rural-400 hover:bg-rural-800 hover:text-rural-100">
                     <span aria-hidden="true">{{ svg('lucide:ellipsis-vertical', { width: 20, height: 20 }) }}</span>
                   </button>
                   <div id="video-options-{{ video.id }}" x-show="menuOpen" x-cloak class="absolute right-0 top-full z-20 mt-1 w-44 rounded-lg border border-rural-800 bg-white p-1 shadow-lg">
+                    <button type="button" x-on:click="menuOpen = false; $refs.visibilityConfirmation.showModal()" class="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-rural-300 hover:bg-rural-900 hover:text-brand">
+                      <span aria-hidden="true">{{ svg(video.visibility === 'private' ? 'lucide:globe' : 'lucide:lock-keyhole', { width: 16, height: 16 }) }}</span>
+                      {{ video.visibility === 'private' ? 'Tornar público' : 'Tornar privado' }}
+                    </button>
                     <button type="button" x-on:click="menuOpen = false; $refs.confirmation.showModal()" class="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-red-600 hover:bg-red-50">
                       <span aria-hidden="true">{{ svg('lucide:trash-2', { width: 16, height: 16 }) }}</span>
                       Remover vídeo
                     </button>
                   </div>
-                  <dialog x-ref="confirmation" x-on:close="$refs.menuButton.focus()" x-on:cancel="if (submitting) $event.preventDefault()" aria-labelledby="profile-remove-title-{{ video.id }}" aria-describedby="profile-remove-description-{{ video.id }}" class="fixed inset-0 m-auto w-[calc(100%-2rem)] max-w-md whitespace-normal rounded-2xl border border-rural-800 bg-white p-6 text-left text-rural-100 shadow-xl backdrop:bg-black/50">
-                    <h2 id="profile-remove-title-{{ video.id }}" class="text-xl font-bold text-texto-forte">Remover vídeo?</h2>
-                    <p id="profile-remove-description-{{ video.id }}" class="mt-3 break-words text-sm leading-relaxed text-rural-300">
-                      O vídeo <strong>{{ video.title }}</strong> e sua capa serão removidos. Esta ação não pode ser desfeita.
-                    </p>
-                    <div class="mt-6 flex justify-end gap-3">
-                      <button type="button" autofocus x-on:click="$refs.confirmation.close()" x-bind:disabled="submitting" class="rounded-lg border border-rural-800 px-4 py-2 text-sm font-bold hover:bg-rural-900 disabled:cursor-wait disabled:opacity-60">Cancelar</button>
-                      <button type="submit" x-bind:disabled="submitting" class="rounded-lg bg-red-600 px-4 py-2 text-sm font-bold text-white hover:bg-red-700 disabled:cursor-wait disabled:opacity-60">
-                        <span x-text="submitting ? 'Removendo...' : 'Remover'">Remover</span>
-                      </button>
-                    </div>
-                  </dialog>
-                @end
+                  @form({ route: 'videos.visibility', routeParams: { id: video.id }, method: 'PATCH', 'x-on:submit': 'if (submitting || !$refs.visibilityConfirmation.open) { $event.preventDefault() } else { submitting = true }' })
+                    <input type="hidden" name="visibility" value="{{ video.visibility === 'private' ? 'public' : 'private' }}" />
+                    <input type="hidden" name="aba" value="{{ activeTab }}" />
+                    <dialog x-ref="visibilityConfirmation" x-on:close="$refs.menuButton.focus()" x-on:cancel="if (submitting) $event.preventDefault()" aria-labelledby="profile-visibility-title-{{ video.id }}" class="fixed inset-0 m-auto w-[calc(100%-2rem)] max-w-md whitespace-normal rounded-2xl border border-rural-800 bg-white p-6 text-left text-rural-100 shadow-xl backdrop:bg-black/50">
+                      <h2 id="profile-visibility-title-{{ video.id }}" class="text-xl font-bold text-texto-forte">{{ video.visibility === 'private' ? 'Tornar vídeo público?' : 'Tornar vídeo privado?' }}</h2>
+                      <p class="mt-3 break-words text-sm leading-relaxed text-rural-300">
+                        O vídeo <strong>{{ video.title }}</strong>
+                        {{ video.visibility === 'private' ? 'ficará visível para os usuários do RuralStream.' : 'ficará acessível apenas para você e administradores.' }}
+                      </p>
+                      <div class="mt-6 flex justify-end gap-3">
+                        <button type="button" autofocus x-on:click="$refs.visibilityConfirmation.close()" x-bind:disabled="submitting" class="rounded-lg border border-rural-800 px-4 py-2 text-sm font-bold hover:bg-rural-900 disabled:opacity-60">Cancelar</button>
+                        <button type="submit" x-bind:disabled="submitting" class="rounded-lg bg-brand px-4 py-2 text-sm font-bold text-white hover:bg-brand-hover disabled:opacity-60">
+                          <span x-text="submitting ? 'Salvando...' : 'Confirmar'">Confirmar</span>
+                        </button>
+                      </div>
+                    </dialog>
+                  @end
+                  @form({ route: 'videos.destroy', routeParams: { id: video.id }, method: 'DELETE', 'x-on:submit': 'if (submitting || !$refs.confirmation.open) { $event.preventDefault() } else { submitting = true }' })
+                    <dialog x-ref="confirmation" x-on:close="$refs.menuButton.focus()" x-on:cancel="if (submitting) $event.preventDefault()" aria-labelledby="profile-remove-title-{{ video.id }}" aria-describedby="profile-remove-description-{{ video.id }}" class="fixed inset-0 m-auto w-[calc(100%-2rem)] max-w-md whitespace-normal rounded-2xl border border-rural-800 bg-white p-6 text-left text-rural-100 shadow-xl backdrop:bg-black/50">
+                      <h2 id="profile-remove-title-{{ video.id }}" class="text-xl font-bold text-texto-forte">Remover vídeo?</h2>
+                      <p id="profile-remove-description-{{ video.id }}" class="mt-3 break-words text-sm leading-relaxed text-rural-300">
+                        O vídeo <strong>{{ video.title }}</strong> e sua capa serão removidos. Esta ação não pode ser desfeita.
+                      </p>
+                      <div class="mt-6 flex justify-end gap-3">
+                        <button type="button" autofocus x-on:click="$refs.confirmation.close()" x-bind:disabled="submitting" class="rounded-lg border border-rural-800 px-4 py-2 text-sm font-bold hover:bg-rural-900 disabled:cursor-wait disabled:opacity-60">Cancelar</button>
+                        <button type="submit" x-bind:disabled="submitting" class="rounded-lg bg-red-600 px-4 py-2 text-sm font-bold text-white hover:bg-red-700 disabled:cursor-wait disabled:opacity-60">
+                          <span x-text="submitting ? 'Removendo...' : 'Remover'">Remover</span>
+                        </button>
+                      </div>
+                    </dialog>
+                  @end
+                </div>
               @end
             </div>
           </article>

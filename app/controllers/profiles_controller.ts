@@ -32,6 +32,7 @@ export default class ProfilesController {
       activeTab === 'curtidos'
         ? await Video.query()
             .select('videos.*')
+            .apply((scopes) => scopes.visibleTo(user))
             .join('video_likes', 'video_likes.video_id', 'videos.id')
             .where('video_likes.user_id', user.id)
             .preload('author')
@@ -55,12 +56,14 @@ export default class ProfilesController {
     const videos = await user
       .related('videos')
       .query()
+      .where('visibility', 'public')
       .orderBy('created_at', 'desc')
       .orderBy('id', 'desc')
     const likes = await db
       .from('video_likes')
       .join('videos', 'videos.id', 'video_likes.video_id')
       .where('videos.user_id', user.id)
+      .where('videos.visibility', 'public')
       .count('* as total')
       .first()
     return view.render('pages/profile', {
