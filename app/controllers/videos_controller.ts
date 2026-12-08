@@ -12,6 +12,8 @@ import { updateVideoVisibilityValidator } from '#validators/video_visibility'
 import User from '#models/user'
 import VideoComment from '#models/video_comment'
 import StaticMiddleware from '@adonisjs/static/static_middleware'
+import FollowService from '#services/follow_service'
+import NotificationService from '#services/notification_service'
 
 export default class VideosController {
   private commentData(comment: VideoComment, user: User) {
@@ -130,7 +132,7 @@ export default class VideosController {
     await video.load('author')
 
     const user = auth.getUserOrFail()
-    const [like, likes, comments, previousView] = await Promise.all([
+    const [like, likes, comments, previousView, nextVideo, previousVideo] = await Promise.all([
       db.from('video_likes').where('video_id', video.id).where('user_id', user.id).first(),
       db.from('video_likes').where('video_id', video.id).count('* as total').first(),
       video
@@ -140,15 +142,32 @@ export default class VideosController {
         .orderBy('created_at', 'desc')
         .orderBy('id', 'desc'),
       db.from('video_views').where('video_id', video.id).where('user_id', user.id).first(),
+      Video.query()
+        .select('id')
+        .where('visibility', 'public')
+        .where('id', '<', video.id)
+        .orderBy('id', 'desc')
+        .first(),
+      Video.query()
+        .select('id')
+        .where('visibility', 'public')
+        .where('id', '>', video.id)
+        .orderBy('id', 'asc')
+        .first(),
     ])
 
     return view.render('pages/videos/show', {
       video,
+      nextVideoUrl: nextVideo ? `/videos/${nextVideo.id}` : '',
+      previousVideoUrl: previousVideo ? `/videos/${previousVideo.id}` : '',
       viewRecorded: Boolean(previousView),
       liked: Boolean(like),
       likesCount: Number(likes.total),
       comments,
       commentData: comments.map((comment) => this.commentData(comment, user)),
+      authorSocial: video.author
+        ? await new FollowService().summary(video.author.id, user.id)
+        : null,
     })
   }
 
@@ -186,11 +205,26 @@ export default class VideosController {
     const { liked } = await request.validateUsing(setVideoLikeValidator)
 
     if (liked) {
-      await db
-        .table('video_likes')
-        .insert({ video_id: video.id, user_id: user.id })
-        .onConflict(['video_id', 'user_id'])
-        .ignore()
+      await db.transaction(async (trx) => {
+        const [created] = await trx
+          .knexQuery()
+          .table('video_likes')
+          .insert({ video_id: video.id, user_id: user.id })
+          .onConflict(['video_id', 'user_id'])
+          .ignore()
+          .returning('id')
+        if (created)
+          await new NotificationService().create(
+            {
+              type: 'like',
+              recipientId: video.userId,
+              actorId: user.id,
+              likeId: created.id,
+              videoId: video.id,
+            },
+            trx
+          )
+      })
     } else {
       await db.from('video_likes').where('video_id', video.id).where('user_id', user.id).delete()
     }
@@ -220,7 +254,23 @@ export default class VideosController {
       return response.redirect(`/videos/${video.id}#comments`)
     }
     const { body } = await request.validateUsing(createVideoCommentValidator)
-    const comment = await video.related('comments').create({ userId: user.id, body })
+    const comment = await db.transaction(async (trx) => {
+      const created = await VideoComment.create(
+        { videoId: video.id, userId: user.id, body },
+        { client: trx }
+      )
+      await new NotificationService().create(
+        {
+          type: 'comment',
+          recipientId: video.userId,
+          actorId: user.id,
+          commentId: created.id,
+          videoId: video.id,
+        },
+        trx
+      )
+      return created
+    })
     await comment.load('author')
 
     if (request.accepts(['html', 'json']) === 'json') {
@@ -280,6 +330,7 @@ export default class VideosController {
     const query = typeof rawQuery === 'string' ? rawQuery.trim().replace(/^@/, '') : ''
     const requestedSort = request.input('sort')
     const sort = ['views', 'likes'].includes(requestedSort) ? requestedSort : 'recent'
+    const searchType = request.input('tipo') === 'pessoas' ? 'pessoas' : 'videos'
     const requestedPage = Number(request.input('page', 1))
     const page =
       Number.isSafeInteger(requestedPage) &&
@@ -287,6 +338,41 @@ export default class VideosController {
       requestedPage <= Math.floor(Number.MAX_SAFE_INTEGER / 10)
         ? requestedPage
         : 1
+    if (searchType === 'pessoas') {
+      const peopleQuery = User.query()
+        .select('users.*')
+        .select(
+          db
+            .from('follows')
+            .select('id')
+            .where('follower_id', auth.getUserOrFail().id)
+            .whereColumn('following_id', 'users.id')
+            .limit(1)
+            .as('viewer_follow_id')
+        )
+        .select(
+          db
+            .from('follows')
+            .select('id')
+            .where('following_id', auth.getUserOrFail().id)
+            .whereColumn('follower_id', 'users.id')
+            .limit(1)
+            .as('viewer_follower_id')
+        )
+        .orderBy('full_name', 'asc')
+        .orderBy('username', 'asc')
+        .orderBy('users.id', 'asc')
+      if (query) {
+        peopleQuery.where((builder) => {
+          builder.whereILike('full_name', `%${query}%`).orWhereILike('username', `%${query}%`)
+        })
+      }
+      const people = await peopleQuery.paginate(page, 10)
+      people.baseUrl('/buscar').queryString({ q: query, sort, tipo: searchType })
+      if (page > Math.max(1, people.lastPage))
+        return response.redirect(people.getUrl(Math.max(1, people.lastPage)), false)
+      return view.render('pages/search', { people, query, sort, searchType })
+    }
     const videosQuery = Video.query()
       .apply((scopes) => scopes.visibleTo(auth.getUserOrFail()))
       .preload('author')
@@ -317,11 +403,39 @@ export default class VideosController {
     }
 
     const videos = await videosQuery.paginate(page, 10)
-    videos.baseUrl('/buscar').queryString({ q: query, sort })
+    videos.baseUrl('/buscar').queryString({ q: query, sort, tipo: searchType })
     const lastPage = Math.max(1, videos.lastPage)
     if (page > lastPage) return response.redirect(videos.getUrl(lastPage), false)
 
-    return view.render('pages/search', { videos, query, sort })
+    return view.render('pages/search', { videos, query, sort, searchType })
+  }
+
+  async feed({ request, auth, view, response }: HttpContext) {
+    const user = auth.getUserOrFail()
+    const activeFeed = request.input('aba') === 'seguindo' ? 'seguindo' : 'todos'
+    const requestedPage = Number(request.input('page', 1))
+    const page =
+      Number.isSafeInteger(requestedPage) &&
+      requestedPage > 0 &&
+      requestedPage <= Math.floor(Number.MAX_SAFE_INTEGER / 12)
+        ? requestedPage
+        : 1
+    const query = Video.query()
+      .where('visibility', 'public')
+      .preload('author')
+      .orderBy('created_at', 'desc')
+      .orderBy('id', 'desc')
+    if (activeFeed === 'seguindo') {
+      query.whereIn(
+        'user_id',
+        db.from('follows').where('follower_id', user.id).select('following_id')
+      )
+    }
+    const videos = await query.paginate(page, 12)
+    videos.baseUrl('/inicio').queryString({ aba: activeFeed })
+    if (page > Math.max(1, videos.lastPage))
+      return response.redirect(videos.getUrl(Math.max(1, videos.lastPage)), false)
+    return view.render('pages/inicio', { videos, activeFeed })
   }
 
   async destroy({ params, auth, request, response, session, logger }: HttpContext) {
@@ -347,7 +461,10 @@ export default class VideosController {
     session.flash('success', 'Vídeo removido com sucesso!')
     if (returnToUser)
       return response.redirect().clearQs().toRoute('admin.users.show', { id: video.userId! })
-    return response.redirect().toRoute(user.isAdmin ? 'admin.videos.index' : 'profile')
+    return response
+      .redirect()
+      .clearQs()
+      .toRoute(user.isAdmin ? 'admin.videos.index' : 'profile')
   }
 
   async destroyMany({ auth, request, response, session, logger }: HttpContext) {
@@ -362,13 +479,13 @@ export default class VideosController {
     } catch (error) {
       if (!(error instanceof ValidationError)) throw error
       session.flash('error', 'Selecione pelo menos um vídeo válido, sem repetir a seleção.')
-      return response.redirect().toRoute('admin.videos.index')
+      return response.redirect().clearQs().toRoute('admin.videos.index')
     }
 
     const videos = await Video.query().whereIn('id', ids).orderBy('id')
     if (videos.length !== ids.length) {
       session.flash('error', 'Um dos vídeos selecionados não existe mais. Atualize a seleção.')
-      return response.redirect().toRoute('admin.videos.index')
+      return response.redirect().clearQs().toRoute('admin.videos.index')
     }
 
     let removed = 0
@@ -393,7 +510,7 @@ export default class VideosController {
         `Não foi possível remover ${videos.length - removed} vídeo(s). Tente novamente.`
       )
     }
-    return response.redirect().toRoute('admin.videos.index')
+    return response.redirect().clearQs().toRoute('admin.videos.index')
   }
 
   async index({ request, view, response }: HttpContext) {

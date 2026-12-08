@@ -100,6 +100,16 @@
           <div class="rounded-xl bg-rural-900 p-4"><dt class="text-xs text-rural-400">Visualizações</dt><dd class="mt-1 text-2xl font-bold" title="{{ totalViews.toLocaleString('pt-BR') }}">{{ totalViews.toLocaleString('pt-BR', { notation: 'compact', maximumFractionDigits: 1 }) }}</dd></div>
           <div class="rounded-xl bg-rural-900 p-4"><dt class="text-xs text-rural-400">Curtidas</dt><dd class="mt-1 text-2xl font-bold" title="{{ totalLikes.toLocaleString('pt-BR') }}">{{ totalLikes.toLocaleString('pt-BR', { notation: 'compact', maximumFractionDigits: 1 }) }}</dd></div>
         </dl>
+        <div class="mt-3 grid grid-cols-2 gap-3">
+          <a href="{{ urlFor('profile.followers', { id: user.id }) }}" class="block rounded-xl bg-rural-900 p-4 hover:bg-rural-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand">
+            <span class="block text-xs text-rural-400">Seguidores</span>
+            <span class="mt-1 block text-2xl font-bold">{{ followersCount.toLocaleString('pt-BR') }}</span>
+          </a>
+          <a href="{{ urlFor('profile.following', { id: user.id }) }}" class="block rounded-xl bg-rural-900 p-4 hover:bg-rural-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand">
+            <span class="block text-xs text-rural-400">Seguindo</span>
+            <span class="mt-1 block text-2xl font-bold">{{ followingCount.toLocaleString('pt-BR') }}</span>
+          </a>
+        </div>
         <h2 class="mt-8 text-sm uppercase text-rural-400">Vídeos publicados</h2>
         <div class="mt-4 divide-y divide-rural-800 overflow-hidden rounded-xl border border-rural-800">
           @each(video in user.videos)
@@ -110,7 +120,18 @@
                 @else
                   <span aria-hidden="true" class="grid h-[85px] w-12 shrink-0 place-items-center rounded-md bg-rural-800 text-rural-400">{{ svg('lucide:clapperboard', { width: 20, height: 20 }) }}</span>
                 @end
-                <span class="min-w-0"><span class="block break-words text-sm">{{ video.title }}</span><span class="mt-1 block text-xs text-rural-400">{{ video.viewsCount.toLocaleString('pt-BR', { notation: 'compact', maximumFractionDigits: 1 }) }} visualizações · {{ video.createdAt?.toRelative({ locale: 'pt-BR' }) }}</span></span>
+                <span class="min-w-0">
+                  <span class="flex flex-wrap items-center gap-2">
+                    <span class="break-words text-sm">{{ video.title }}</span>
+                    @if(video.visibility === 'private')
+                      <span class="inline-flex items-center gap-1 rounded bg-rural-900 px-2 py-1 text-xs text-rural-400">
+                        <span aria-hidden="true">{{ svg('lucide:lock-keyhole', { width: 12, height: 12 }) }}</span>
+                        Privado
+                      </span>
+                    @end
+                  </span>
+                  <span class="mt-1 block text-xs text-rural-400">{{ video.viewsCount.toLocaleString('pt-BR', { notation: 'compact', maximumFractionDigits: 1 }) }} visualizações · {{ video.createdAt?.toRelative({ locale: 'pt-BR' }) }}</span>
+                </span>
               </a>
               @form({ route: 'videos.destroy', routeParams: { id: video.id }, method: 'DELETE', 'x-data': '{ submitting: false }', 'x-on:submit': 'if (submitting || !$refs.confirmation.open) { $event.preventDefault() } else { submitting = true }' })
                 <input type="hidden" name="returnTo" value="user" />

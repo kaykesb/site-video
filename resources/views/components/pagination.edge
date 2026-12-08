@@ -1,0 +1,16 @@
+@let(paginator = $props.get('paginator'))
+<nav aria-label="{{ $props.get('label', 'Paginação') }}" class="mt-6 flex items-center justify-between gap-4 text-sm">
+  <p class="text-rural-400">Página {{ paginator.currentPage }} de {{ Math.max(1, paginator.lastPage) }}</p>
+  <div class="flex gap-2">
+    @if(paginator.currentPage > 1)
+      <a href="{{ paginator.getPreviousPageUrl() }}" class="rounded-lg border border-rural-800 px-4 py-2 hover:bg-rural-900">Anterior</a>
+    @else
+      <span aria-disabled="true" class="rounded-lg border border-rural-800 px-4 py-2 text-rural-500 opacity-60">Anterior</span>
+    @end
+    @if(paginator.hasMorePages)
+      <a href="{{ paginator.getNextPageUrl() }}" class="rounded-lg border border-rural-800 px-4 py-2 hover:bg-rural-900">Próxima</a>
+    @else
+      <span aria-disabled="true" class="rounded-lg border border-rural-800 px-4 py-2 text-rural-500 opacity-60">Próxima</span>
+    @end
+  </div>
+</nav>

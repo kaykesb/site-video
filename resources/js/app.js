@@ -3,11 +3,25 @@ import videoPlayer from './video_player.js'
 import videoInteractions from './video_interactions.js'
 import profilePhoto from './profile_photo.js'
 import videoUpload from './video_upload.js'
+import followButton from './follow_button.js'
+import videoNavigation from './video_navigation.js'
+import feedLoadMore from './feed_load_more.js'
+import { chatInbox, directChat } from './chat.js'
+import videoShare from './video_share.js'
+import { notificationBadge, notificationPage } from './notifications.js'
 
 Alpine.data('videoPlayer', videoPlayer)
 Alpine.data('videoInteractions', videoInteractions)
 Alpine.data('profilePhoto', profilePhoto)
 Alpine.data('videoUpload', videoUpload)
+Alpine.data('followButton', followButton)
+Alpine.data('videoNavigation', videoNavigation)
+Alpine.data('feedLoadMore', feedLoadMore)
+Alpine.data('chatInbox', chatInbox)
+Alpine.data('directChat', directChat)
+Alpine.data('videoShare', videoShare)
+Alpine.data('notificationBadge', notificationBadge)
+Alpine.data('notificationPage', notificationPage)
 
 Alpine.data('alert', function () {
   return {

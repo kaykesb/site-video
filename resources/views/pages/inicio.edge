@@ -1,43 +1,77 @@
 @layouts.app({ title: 'Início' })
-  <header class="sticky top-0 z-20 border-b border-rural-800 bg-rural-950/90 px-5 py-4 backdrop-blur md:px-8">
-    <div class="mx-auto flex max-w-7xl items-center gap-4">
-      <form action="/buscar" class="flex-1">
-        <label class="sr-only" for="home-search">Buscar vídeos e pessoas</label>
-        <input id="home-search" name="q" placeholder="Buscar vídeos e pessoas" class="h-10 w-full rounded-full border border-rural-800 bg-rural-900 px-4 text-sm placeholder:text-rural-500 focus:outline-none focus:ring-2 focus:ring-brand" />
-      </form>
-      <a href="/videos/enviar" class="rounded-full bg-brand px-4 py-2.5 text-sm font-bold text-brand-contraste hover:bg-brand-hover">+ Enviar vídeo</a>
-    </div>
-    <div class="mx-auto mt-3 flex max-w-7xl gap-2 overflow-x-auto pb-1 text-sm">
-      @each(category in ['Todos', 'Agro', 'Programação', 'Bichos', 'Natureza', 'Receitas', 'Campus', 'Ciência', 'Música'])
-        <a href="#" class="shrink-0 rounded-full bg-rural-900 px-4 py-2 text-rural-300 hover:bg-rural-800">{{ category }}</a>
-      @end
-    </div>
+  <header class="sticky top-0 z-20 border-b border-rural-800 bg-rural-950/90 px-5 backdrop-blur md:px-8">
+    <nav aria-label="Feed de vídeos" class="mx-auto grid max-w-7xl grid-cols-2 text-sm">
+      <a href="/inicio" aria-current="{{ activeFeed === 'todos' ? 'page' : 'false' }}" class="border-b-2 px-4 py-5 text-center font-bold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand {{ activeFeed === 'todos' ? 'border-brand text-brand' : 'border-transparent text-rural-400 hover:bg-rural-900 hover:text-rural-100' }}">Para você</a>
+      <a href="/inicio?aba=seguindo" aria-current="{{ activeFeed === 'seguindo' ? 'page' : 'false' }}" class="border-b-2 px-4 py-5 text-center font-bold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand {{ activeFeed === 'seguindo' ? 'border-brand text-brand' : 'border-transparent text-rural-400 hover:bg-rural-900 hover:text-rural-100' }}">Seguindo</a>
+    </nav>
   </header>
-
-  <section class="mx-auto max-w-7xl px-5 py-6 md:px-8">
-    <div class="mb-5 flex items-center justify-between">
-      <h1 class="text-2xl font-bold tracking-tight text-texto-forte">Para você</h1>
-      <p class="text-sm text-rural-400">Vídeos recentes</p>
+  <section
+    x-data="feedLoadMore"
+    data-feed="{{ activeFeed }}"
+    data-next-page="{{ videos.hasMorePages ? videos.getNextPageUrl() : '' }}"
+    class="mx-auto max-w-7xl px-5 py-6 md:px-8"
+  >
+    <div class="mb-5 flex items-center justify-between gap-4">
+      <h1 class="text-2xl font-bold">{{ activeFeed === 'seguindo' ? 'De quem você segue' : 'Para você' }}</h1>
+      <p class="text-sm text-rural-400">{{ videos.total }} {{ videos.total === 1 ? 'vídeo' : 'vídeos' }}</p>
     </div>
-    <div class="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
-      @each(card in [
-        { title: 'Colheita do milho no campo experimental', author: '@carlinhos.dev', views: '300', color: 'from-pink-600 to-rose-950', id: 1 },
-        { title: 'Flexbox em 30 segundos', author: '@leti', views: '8,2 mil', color: 'from-sky-600 to-slate-950', id: 1 },
-        { title: 'Conheça as vacas do setor de bovinocultura', author: '@brunot', views: '16,1 mil', color: 'from-cyan-500 to-slate-950', id: 1 },
-        { title: 'Trilha da mata atlântica do campus', author: '@mari.costa', views: '24,1 mil', color: 'from-violet-700 to-slate-950', id: 1 },
-        { title: 'Um dia no hospital veterinário', author: '@lucasb', views: '32 mil', color: 'from-red-700 to-slate-950', id: 1 },
-        { title: 'O que é uma API REST?', author: '@jufer', views: '39,9 mil', color: 'from-amber-900 to-slate-950', id: 1 },
-      ])
-        <a href="/videos/{{ card.id }}" class="group block">
-          <div class="relative aspect-[9/16] overflow-hidden rounded-xl bg-gradient-to-b {{ card.color }}">
-            <span class="absolute inset-0 grid place-items-center text-white/50 transition group-hover:scale-110">{{ svg('lucide:play', { width: 42, height: 42 }) }}</span>
-            <span class="absolute bottom-3 left-3 flex items-center gap-1 text-xs text-white">{{ svg('lucide:eye', { width: 15, height: 15 }) }} {{ card.views }}</span>
-            <span class="absolute right-2 top-2 rounded bg-black/70 px-1.5 py-0.5 text-xs text-white">0:28</span>
-          </div>
-          <h2 class="mt-2 line-clamp-2 text-sm font-bold leading-snug text-rural-100">{{ card.title }}</h2>
-          <p class="mt-1 text-xs text-rural-400">{{ card.author }} · há 4 dias</p>
-        </a>
-      @end
-    </div>
+    @if(!videos.isEmpty)
+      <div id="feed-videos" x-ref="videoGrid" data-feed-grid x-bind:aria-busy="loading" class="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
+        @each(video in videos)
+          <article data-video-id="{{ video.id }}" class="min-w-0">
+            <a href="/videos/{{ video.id }}" class="group block">
+              <div class="relative grid aspect-[9/16] place-items-center overflow-hidden rounded-xl bg-rural-800">
+                @if(video.thumbnailPath)
+                  <img src="{{ video.thumbnailPath }}" alt="" class="absolute inset-0 h-full w-full object-cover" />
+                @end
+                <div aria-hidden="true" class="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/80 to-transparent"></div>
+                <span aria-hidden="true" class="relative text-white/70 transition group-hover:scale-110">{{ svg('lucide:play', { width: 32, height: 32 }) }}</span>
+                @if(video.duration)
+                  <span class="absolute right-2 top-2 rounded bg-black/75 px-1.5 py-0.5 text-xs text-white">{{ Math.floor(video.duration / 60) + ':' + String(video.duration % 60).padStart(2, '0') }}</span>
+                @end
+                <span class="absolute bottom-3 left-3 flex items-center gap-1 text-xs text-white" title="{{ video.viewsCount.toLocaleString('pt-BR') }} visualizações"><span aria-hidden="true">{{ svg('lucide:eye', { width: 15, height: 15 }) }}</span>{{ video.viewsCount.toLocaleString('pt-BR', { notation: 'compact', maximumFractionDigits: 1 }) }}</span>
+              </div>
+              <h2 class="mt-2 line-clamp-2 text-sm font-bold">{{ video.title }}</h2>
+            </a>
+            @if(video.author)
+              <a href="{{ urlFor('profile.public', { id: video.author.id }) }}" class="mt-2 flex min-w-0 items-center gap-2 text-xs text-rural-400 hover:text-brand">
+                @!avatar({ src: video.author.avatarPath, initials: video.author.initials, alt: '', 'aria-hidden': true, class: 'grid h-6 w-6 shrink-0 place-items-center rounded-full bg-brand object-cover text-[10px] font-bold text-white' })
+                <span class="truncate">{{ '@' + video.author.username }}</span>
+              </a>
+            @else
+              <p class="mt-1 text-xs text-rural-400">Autor indisponível</p>
+            @end
+            @if(video.createdAt)
+              <time datetime="{{ video.createdAt.toISO() }}" class="mt-1 block text-xs text-rural-400">{{ video.createdAt.toRelative({ locale: 'pt-BR' }) }}</time>
+            @end
+          </article>
+        @end
+      </div>
+    @else
+      <div class="rounded-xl border border-rural-800 bg-rural-900 p-10 text-center">
+        <h2 class="font-bold">{{ activeFeed === 'seguindo' ? 'Nenhum vídeo por aqui ainda' : 'Ainda não há vídeos publicados' }}</h2>
+        <p class="mt-2 text-sm text-rural-400">{{ activeFeed === 'seguindo' ? 'Siga pessoas para acompanhar os vídeos públicos delas nesta aba.' : 'Quando alguém publicar um vídeo público, ele aparecerá aqui.' }}</p>
+        <a href="/buscar" class="mt-4 inline-block text-sm font-bold text-brand hover:underline">Buscar vídeos</a>
+      </div>
+    @end
+    @if(videos.hasMorePages)
+      <div class="mt-8 text-center">
+        <button
+          type="button"
+          x-show="nextUrl"
+          x-on:click="loadMore()"
+          x-bind:disabled="loading"
+          aria-controls="feed-videos"
+          class="rounded-lg border border-brand px-6 py-2.5 text-sm font-bold text-brand hover:bg-rural-900 disabled:cursor-wait disabled:opacity-60"
+        >
+          <span x-text="loading ? 'Carregando...' : 'Carregar mais'">Carregar mais</span>
+        </button>
+        <noscript>
+          <a href="{{ videos.getNextPageUrl() }}" class="mt-3 inline-block text-sm text-brand hover:underline">Próxima página de vídeos</a>
+        </noscript>
+        <p x-show="loadError" x-text="loadError" x-cloak role="alert" class="mt-3 text-sm text-red-600"></p>
+        <p x-show="loadNotice" x-text="loadNotice" x-cloak role="status" class="mt-3 text-sm text-rural-400"></p>
+      </div>
+    @end
   </section>
 @end

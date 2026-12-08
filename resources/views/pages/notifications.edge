@@ -1,0 +1,37 @@
+@layouts.app({ title: 'Notificações' })
+  <section x-data="notificationPage" data-items="{{ JSON.stringify(items) }}" data-unread-count="{{ unreadCount }}" class="mx-auto max-w-4xl px-5 py-8 md:px-8">
+    <header class="mb-6 flex flex-wrap items-center justify-between gap-4">
+      <div><h1 class="text-3xl font-bold">Notificações</h1><p class="mt-2 text-sm text-rural-400" x-text="unreadCount === 1 ? '1 notificação não lida' : unreadCount + ' notificações não lidas'">{{ unreadCount }} notificações não lidas</p></div>
+      @form({ route: 'notifications.readAll', method: 'POST', 'x-ref': 'readAllForm', 'x-on:submit.prevent': 'markRead()' })
+        <button type="submit" x-bind:disabled="updating || unreadCount === 0" class="rounded-lg border border-brand px-4 py-2 text-sm font-bold text-brand hover:bg-rural-900 disabled:opacity-40">Marcar todas como lidas</button>
+      @end
+    </header>
+    <p x-show="error" x-text="error" x-cloak role="alert" class="mb-4 text-sm text-red-600"></p>
+    <div class="divide-y divide-rural-800 overflow-hidden rounded-xl border border-rural-800">
+      <template x-for="item in items" x-bind:key="item.id">
+        <article x-bind:data-notification-id="item.id" x-bind:class="item.read ? 'border-l-transparent' : 'border-l-brand bg-rural-900/60'" class="flex items-center gap-3 border-l-2 pr-4">
+          <form method="post" x-bind:action="'/notificacoes/' + item.id + '/abrir'" class="min-w-0 flex-1">
+            <input type="hidden" name="_csrf" x-bind:value="csrf" />
+            <button type="submit" x-bind:disabled="!item.available" class="flex w-full items-center gap-3 p-4 text-left hover:bg-rural-900 disabled:cursor-default">
+              <template x-if="item.actor.avatarPath"><img x-bind:src="item.actor.avatarPath" alt="" class="h-11 w-11 shrink-0 rounded-full object-cover" /></template>
+              <template x-if="!item.actor.avatarPath"><span x-text="item.actor.initials" aria-hidden="true" class="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-brand text-sm font-bold text-white"></span></template>
+              <span class="min-w-0 flex-1">
+                <span class="block break-words text-sm"><strong x-text="item.actor.name"></strong><span x-text="' ' + item.text"></span></span>
+                <span x-show="item.videoTitle" x-text="item.videoTitle" class="mt-1 block truncate text-sm text-rural-300"></span>
+                <span x-show="!item.available" class="mt-1 block text-xs text-rural-400">Conteúdo indisponível.</span>
+                <time x-bind:datetime="item.createdAt" x-text="formatDate(item.createdAt)" class="mt-1 block text-xs text-rural-400"></time>
+              </span>
+              <span x-show="!item.read" aria-label="Não lida" class="h-2 w-2 shrink-0 rounded-full bg-brand"></span>
+            </button>
+          </form>
+          <button type="button" x-show="!item.read" x-bind:disabled="updating" x-on:click="markRead(item.id)" x-bind:aria-label="'Marcar notificação de ' + item.actor.name + ' como lida'" title="Marcar como lida" class="shrink-0 rounded-full p-2 text-brand hover:bg-rural-800 disabled:opacity-40"><span aria-hidden="true">{{ svg('lucide:check', { width: 20, height: 20 }) }}</span></button>
+        </article>
+      </template>
+      <div x-show="items.length === 0" class="p-10 text-center">
+        <h2 class="font-bold">Nenhuma notificação por enquanto</h2>
+        <p class="mt-2 text-sm text-rural-400">Novos seguidores, curtidas, comentários e mensagens aparecerão aqui.</p>
+      </div>
+    </div>
+    @!pagination({ paginator: notifications, label: 'Paginação de notificações' })
+  </section>
+@end

@@ -33,6 +33,13 @@
         @navLink({ route: 'profile', class: 'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-rural-400 hover:bg-rural-900 hover:text-rural-100 aria-[current=page]:bg-rural-800 aria-[current=page]:text-rural-100' })
           {{ svg('lucide:user-round', { width: 20, height: 20 }) }} Meu perfil
         @end
+        @navLink({ route: 'chat.index', class: 'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-rural-400 hover:bg-rural-900 hover:text-rural-100 aria-[current=page]:bg-rural-800 aria-[current=page]:text-rural-100' })
+          {{ svg('lucide:message-circle', { width: 20, height: 20 }) }} Mensagens
+        @end
+        @navLink({ route: 'notifications.index', 'x-data': 'notificationBadge', 'x-on:notifications-updated.window': 'updateCount($event.detail.unreadCount)', class: 'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-rural-400 hover:bg-rural-900 hover:text-rural-100 aria-[current=page]:bg-rural-800 aria-[current=page]:text-rural-100' })
+          {{ svg('lucide:bell', { width: 20, height: 20 }) }} Notificações
+          <span x-show="count > 0" x-cloak x-text="count > 99 ? '99+' : count" x-bind:aria-label="count + ' notificações não lidas'" class="ml-auto rounded-full bg-brand px-2 py-0.5 text-xs font-bold text-white"></span>
+        @end
       </nav>
 
       @if(auth.user?.isAdmin)

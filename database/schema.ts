@@ -7,6 +7,86 @@
 import { BaseModel, column } from '@adonisjs/lucid/orm'
 import { DateTime } from 'luxon'
 
+export class ChatMessageSchema extends BaseModel {
+  static $columns = ['body', 'clientId', 'conversationId', 'createdAt', 'deletedAt', 'id', 'messageType', 'readAt', 'senderId', 'videoId'] as const
+  $columns = ChatMessageSchema.$columns
+  @column()
+  declare body: string
+  @column()
+  declare clientId: string
+  @column()
+  declare conversationId: number
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column.dateTime()
+  declare deletedAt: DateTime | null
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare messageType: string
+  @column.dateTime()
+  declare readAt: DateTime | null
+  @column()
+  declare senderId: number
+  @column()
+  declare videoId: number | null
+}
+
+export class ConversationSchema extends BaseModel {
+  static $columns = ['createdAt', 'id', 'userHighId', 'userLowId'] as const
+  $columns = ConversationSchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare userHighId: number
+  @column()
+  declare userLowId: number
+}
+
+export class FollowSchema extends BaseModel {
+  static $columns = ['createdAt', 'followerId', 'followingId', 'id'] as const
+  $columns = FollowSchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare followerId: number
+  @column()
+  declare followingId: number
+  @column({ isPrimary: true })
+  declare id: number
+}
+
+export class NotificationSchema extends BaseModel {
+  static $columns = ['actorId', 'chatMessageId', 'commentId', 'conversationId', 'createdAt', 'eventType', 'followId', 'id', 'likeId', 'readAt', 'recipientId', 'videoId'] as const
+  $columns = NotificationSchema.$columns
+  @column()
+  declare actorId: number
+  @column()
+  declare chatMessageId: number | null
+  @column()
+  declare commentId: number | null
+  @column()
+  declare conversationId: number | null
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare eventType: string
+  @column()
+  declare followId: number | null
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare likeId: number | null
+  @column.dateTime()
+  declare readAt: DateTime | null
+  @column()
+  declare recipientId: number
+  @column()
+  declare videoId: number | null
+}
+
 export class UserSchema extends BaseModel {
   static $columns = ['avatarPath', 'bio', 'createdAt', 'email', 'fullName', 'id', 'isAdmin', 'isSuspended', 'password', 'updatedAt', 'username'] as const
   $columns = UserSchema.$columns

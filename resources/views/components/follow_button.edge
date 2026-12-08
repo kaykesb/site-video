@@ -1,0 +1,22 @@
+@if($props.get('userId') !== auth.user.id)
+  @form({
+    route: 'profile.follow', routeParams: { id: $props.get('userId') }, method: 'POST',
+    'x-data': 'followButton', 'x-on:submit.prevent': 'submit()',
+    'data-following': $props.get('following', false) ? 'true' : 'false',
+    'data-follows-you': $props.get('followsYou', false) ? 'true' : 'false',
+    'data-refresh': $props.get('refresh', false) ? 'true' : 'false',
+    class: $props.get('class', 'shrink-0'),
+  })
+    <input type="hidden" name="following" value="{{ $props.get('following', false) ? 'false' : 'true' }}" x-bind:value="following ? 'false' : 'true'" />
+    @if($props.get('inline', false))
+      <button type="submit" x-bind:disabled="busy" x-bind:aria-pressed="following" x-bind:aria-label="following ? 'Deixar de seguir' : label" x-bind:class="following ? 'text-rural-400 hover:text-rural-100' : 'text-blue-500 hover:text-blue-600'" class="rounded text-sm font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand disabled:cursor-wait disabled:opacity-60">
+        <span x-text="busy ? 'Aguarde...' : label">{{ $props.get('following', false) ? 'Seguindo' : ($props.get('followsYou', false) ? 'Seguir de volta' : 'Seguir') }}</span>
+      </button>
+    @else
+      <button type="submit" x-bind:disabled="busy" x-bind:aria-pressed="following" x-bind:aria-label="following ? 'Deixar de seguir' : label" x-bind:class="following ? 'border-rural-700 bg-rural-900 text-rural-200 hover:bg-rural-800' : 'border-brand bg-brand text-white hover:bg-brand-hover'" class="rounded-lg border px-4 py-2 text-sm font-bold disabled:cursor-wait disabled:opacity-60">
+        <span x-text="busy ? 'Aguarde...' : label">{{ $props.get('following', false) ? 'Seguindo' : ($props.get('followsYou', false) ? 'Seguir de volta' : 'Seguir') }}</span>
+      </button>
+    @end
+    <p x-show="error" x-text="error" x-cloak role="alert" class="mt-2 max-w-xs text-xs text-red-600"></p>
+  @end
+@end

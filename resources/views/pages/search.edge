@@ -1,7 +1,8 @@
-@layouts.app({ title: 'Buscar vídeos' })
+@layouts.app({ title: searchType === 'pessoas' ? 'Buscar pessoas' : 'Buscar vídeos' })
   <section class="mx-auto max-w-6xl px-5 py-8 md:px-8">
     <form action="/buscar" method="get" class="flex flex-col gap-3 sm:flex-row">
-      <label class="sr-only" for="search-query">Buscar vídeos por título ou usuário</label>
+      <input type="hidden" name="tipo" value="{{ searchType }}" />
+      <label class="sr-only" for="search-query">{{ searchType === 'pessoas' ? 'Buscar pessoas por nome ou usuário' : 'Buscar vídeos por título ou usuário' }}</label>
       <div class="relative min-w-0 flex-1">
         <span class="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-rural-400">
           {{ svg('lucide:search', { width: 18, height: 18 }) }}
@@ -11,13 +12,14 @@
           type="search"
           name="q"
           value="{{ query }}"
-          placeholder="Buscar vídeos por título ou @usuário"
+          placeholder="{{ searchType === 'pessoas' ? 'Buscar pessoas por nome ou @usuário' : 'Buscar vídeos por título ou @usuário' }}"
           class="h-12 w-full rounded-xl border border-rural-800 bg-rural-900 pl-11 pr-4 text-sm placeholder:text-base placeholder:text-rural-500 focus:outline-none focus:ring-2 focus:ring-brand"
         />
       </div>
       <button type="submit" class="h-12 rounded-xl bg-brand px-6 text-sm font-bold text-brand-contraste hover:bg-brand-hover">
         Buscar
       </button>
+      @if(searchType === 'videos')
       <label class="sr-only" for="search-sort">Ordenar resultados</label>
       <select
         id="search-sort"
@@ -29,9 +31,44 @@
         <option value="views" {{ sort === 'views' ? 'selected' : '' }}>Mais visualizados</option>
         <option value="likes" {{ sort === 'likes' ? 'selected' : '' }}>Mais curtidos</option>
       </select>
+      @else
+        <input type="hidden" name="sort" value="{{ sort }}" />
+      @end
     </form>
 
-    <section class="mt-10">
+    <nav aria-label="Tipo de busca" class="mt-6 flex gap-6 border-b border-rural-800 text-sm font-bold">
+      <a href="{{ urlFor('search', {}, { qs: { q: query, sort, tipo: 'videos' } }) }}" aria-current="{{ searchType === 'videos' ? 'page' : 'false' }}" class="pb-3 {{ searchType === 'videos' ? 'border-b-2 border-brand text-brand' : 'text-rural-400 hover:text-brand' }}">Vídeos</a>
+      <a href="{{ urlFor('search', {}, { qs: { q: query, sort, tipo: 'pessoas' } }) }}" aria-current="{{ searchType === 'pessoas' ? 'page' : 'false' }}" class="pb-3 {{ searchType === 'pessoas' ? 'border-b-2 border-brand text-brand' : 'text-rural-400 hover:text-brand' }}">Pessoas</a>
+    </nav>
+
+    @if(searchType === 'pessoas')
+      <section class="mt-6">
+        <h2 class="mb-4 text-sm font-bold uppercase tracking-wider text-rural-400">Pessoas · {{ people.total }}</h2>
+        <div class="divide-y divide-rural-800 rounded-xl border border-rural-800">
+          @each(person in people)
+            <article class="flex items-center gap-4 p-4">
+              <a href="{{ person.id === auth.user.id ? urlFor('profile') : urlFor('profile.public', { id: person.id }) }}" class="flex min-w-0 flex-1 items-center gap-3 hover:text-brand">
+                @!avatar({ src: person.avatarPath, initials: person.initials, alt: '', class: 'grid h-11 w-11 shrink-0 place-items-center rounded-full bg-brand object-cover text-sm font-bold text-white' })
+                <span class="min-w-0"><span class="block truncate text-sm font-bold">{{ person.fullName || person.username }}</span><span class="block truncate text-xs text-rural-400">{{ '@' + person.username }}</span></span>
+              </a>
+              @if(person.id === auth.user.id)
+                <span class="text-xs text-rural-400">Você</span>
+              @else
+                @!followButton({ userId: person.id, following: Boolean(person.$extras.viewer_follow_id), followsYou: Boolean(person.$extras.viewer_follower_id) })
+              @end
+            </article>
+          @end
+          @if(people.isEmpty)
+            <div class="p-8 text-center">
+              <h3 class="font-bold text-texto-forte">Nenhuma pessoa encontrada</h3>
+              <p class="mt-2 text-sm text-rural-400">Tente buscar por outro nome ou @usuário.</p>
+            </div>
+          @end
+        </div>
+        @!pagination({ paginator: people, label: 'Paginação de pessoas na busca' })
+      </section>
+    @else
+    <section class="mt-6">
       <div class="mb-4 flex items-center justify-between">
         <h2 class="text-sm font-bold uppercase tracking-wider text-rural-400">Vídeos · {{ videos.total }}</h2>
       </div>
@@ -91,5 +128,6 @@
         </div>
       </nav>
     </section>
+    @end
   </section>
 @end

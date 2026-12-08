@@ -71,16 +71,22 @@ export default class UsersController {
       .preload('videos', (query) => query.orderBy('created_at', 'desc').orderBy('id', 'desc'))
       .firstOrFail()
     const totalViews = user.videos.reduce((total, video) => total + video.viewsCount, 0)
-    const likes = await db
-      .from('video_likes')
-      .join('videos', 'videos.id', 'video_likes.video_id')
-      .where('videos.user_id', user.id)
-      .count('* as total')
-      .first()
+    const [likes, followers, following] = await Promise.all([
+      db
+        .from('video_likes')
+        .join('videos', 'videos.id', 'video_likes.video_id')
+        .where('videos.user_id', user.id)
+        .count('* as total')
+        .first(),
+      db.from('follows').where('following_id', user.id).count('* as total').first(),
+      db.from('follows').where('follower_id', user.id).count('* as total').first(),
+    ])
     return view.render('pages/admin/user_show', {
       user,
       totalViews,
       totalLikes: Number(likes.total),
+      followersCount: Number(followers.total),
+      followingCount: Number(following.total),
     })
   }
 

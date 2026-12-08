@@ -1,0 +1,36 @@
+@layouts.app({ title: 'Mensagens' })
+  <section x-data="chatInbox" data-conversations="{{ JSON.stringify(items) }}" class="mx-auto max-w-4xl px-5 py-8 md:px-8">
+    <header class="mb-6">
+      <h1 class="text-3xl font-bold">Mensagens</h1>
+      <p class="mt-2 text-sm text-rural-400">Suas conversas individuais no RuralStream.</p>
+    </header>
+    <p x-show="error" x-text="error" x-cloak role="status" class="mb-4 text-sm text-red-600"></p>
+    <div class="divide-y divide-rural-800 overflow-hidden rounded-xl border border-rural-800">
+      <template x-for="conversation in conversations" x-bind:key="conversation.id">
+        <a x-bind:href="'/mensagens/' + conversation.id" class="flex items-center gap-4 p-4 hover:bg-rural-900">
+          <template x-if="conversation.person.avatarPath">
+            <img x-bind:src="conversation.person.avatarPath" alt="" class="h-12 w-12 shrink-0 rounded-full object-cover" />
+          </template>
+          <template x-if="!conversation.person.avatarPath">
+            <span x-text="conversation.person.initials" aria-hidden="true" class="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-brand text-sm font-bold text-white"></span>
+          </template>
+          <span class="min-w-0 flex-1">
+            <span x-text="conversation.person.name" class="block truncate text-sm font-bold"></span>
+            <span x-text="'@' + conversation.person.username" class="block truncate text-xs text-rural-400"></span>
+            <span x-text="conversation.lastMessage" class="mt-1 block truncate text-sm text-rural-300"></span>
+          </span>
+          <span class="flex shrink-0 flex-col items-end gap-2">
+            <time x-show="conversation.lastMessageAt" x-bind:datetime="conversation.lastMessageAt" x-text="formatDate(conversation.lastMessageAt)" class="text-xs text-rural-400"></time>
+            <span x-show="conversation.unreadCount > 0" x-text="conversation.unreadCount" x-bind:aria-label="conversation.unreadCount + ' mensagens não lidas'" class="rounded-full bg-brand px-2 py-0.5 text-xs font-bold text-white"></span>
+          </span>
+        </a>
+      </template>
+      <div x-show="conversations.length === 0" class="p-10 text-center">
+        <h2 class="font-bold">Nenhuma conversa ainda</h2>
+        <p class="mt-2 text-sm text-rural-400">Abra o perfil de alguém e clique em Mensagem para conversar.</p>
+        <a href="/buscar?tipo=pessoas" class="mt-4 inline-block text-sm font-bold text-brand hover:underline">Buscar pessoas</a>
+      </div>
+    </div>
+    @!pagination({ paginator: conversations, label: 'Paginação de conversas' })
+  </section>
+@end

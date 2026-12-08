@@ -1,5 +1,9 @@
 @layouts.app({ title: publicProfile ? profileUser.fullName : 'Meu perfil' })
-  <section class="mx-auto max-w-6xl px-5 py-8 md:px-8">
+  <section
+    class="mx-auto max-w-6xl px-5 py-8 md:px-8"
+    x-data="{ followersCount: {{ social.followersCount }}, followingCount: {{ social.followingCount }} }"
+    x-on:follow-updated.window="if ($event.detail.userId === {{ profileUser.id }}) { followersCount = $event.detail.followersCount; followingCount = $event.detail.followingCount }; if ($event.detail.viewerId === {{ profileUser.id }}) followingCount = $event.detail.viewerFollowingCount"
+  >
     <header class="flex flex-col gap-6 sm:flex-row sm:items-center">
       @!avatar({ src: profileUser.avatarPath, initials: profileUser.initials, alt: 'Foto de perfil', class: 'grid h-28 w-28 shrink-0 place-items-center rounded-full bg-brand object-cover text-3xl font-bold text-brand-contraste' })
       <div class="min-w-0 flex-1">
@@ -12,6 +16,8 @@
         </p>
         <p class="mt-3 max-w-xl whitespace-pre-line break-words text-sm text-rural-300">{{ profileUser.bio || (publicProfile ? 'Nenhuma biografia adicionada.' : 'Você ainda não adicionou uma biografia.') }}</p>
         <div class="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm text-rural-400">
+          <a href="{{ urlFor('profile.followers', { id: profileUser.id }) }}" class="hover:text-brand"><span class="font-bold text-rural-100" x-text="followersCount">{{ social.followersCount }}</span> <span x-text="followersCount === 1 ? 'seguidor' : 'seguidores'">seguidores</span></a>
+          <a href="{{ urlFor('profile.following', { id: profileUser.id }) }}" class="hover:text-brand"><span class="font-bold text-rural-100" x-text="followingCount">{{ social.followingCount }}</span> seguindo</a>
           <p>
             <span class="font-bold text-rural-100">{{ videos.length }}</span>
             {{ videos.length === 1 ? 'vídeo' : 'vídeos' }}
@@ -28,6 +34,14 @@
       </div>
       @if(!publicProfile)
       <a href="/perfil/editar" class="rounded-lg border border-rural-700 bg-rural-800 px-4 py-2 text-sm font-bold hover:bg-rural-700">Editar perfil</a>
+      @end
+      @if(publicProfile && profileUser.id !== auth.user.id)
+        <div class="flex flex-wrap items-center gap-2">
+          @!followButton({ userId: profileUser.id, following: social.isFollowing, followsYou: social.followsYou })
+          @form({ route: 'chat.start', routeParams: { id: profileUser.id }, method: 'POST' })
+            <button type="submit" class="rounded-lg border border-brand px-4 py-2 text-sm font-bold text-brand hover:bg-rural-900">Mensagem</button>
+          @end
+        </div>
       @end
     </header>
     <nav aria-label="Vídeos do perfil" class="mt-10 flex gap-6 border-b border-rural-800 text-sm font-bold">
